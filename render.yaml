@@ -2,7 +2,10 @@ services:
   - type: web
     name: foodbridge
     runtime: node
-    buildCommand: npm install --include=dev && npm run build
+    plan: free
+    branch: main
+    autoDeployTrigger: checksPass
+    buildCommand: npm ci --include=dev && npm run build
     startCommand: npm start
     healthCheckPath: /api/health
     envVars:
@@ -16,6 +19,6 @@ services:
         sync: false
       - key: JWT_SECRET
         generateValue: true
-      - key: CLIENT_ORIGIN
-        sync: false
+      - key: PHOTO_STORAGE
+        value: mongodb
 

@@ -4,7 +4,10 @@ import bcrypt from 'bcryptjs';
 import { User, Donation, Sponsorship } from './models/index.js';
 const email = process.env.ADMIN_EMAIL;
 const password = process.env.ADMIN_PASSWORD;
-if (!process.env.MONGODB_URI || !email || !password || password.length < 12 || password.startsWith('replace-')) throw new Error('Set MongoDB URI and a strong ADMIN_EMAIL / ADMIN_PASSWORD in server/.env.');
+if (process.argv.includes('--demo') && process.env.NODE_ENV === 'production') {
+  throw new Error('Demo seeding is not permitted in production.');
+}
+if (!process.env.MONGODB_URI || !email || !password || password.length < 12 || Buffer.byteLength(password) > 72 || password.startsWith('replace-')) throw new Error('Set MongoDB URI and a strong ADMIN_EMAIL / ADMIN_PASSWORD in server/.env.');
 await mongoose.connect(process.env.MONGODB_URI);
 try {
   const existing = await User.findOne({ email: email.toLowerCase() });
@@ -12,7 +15,6 @@ try {
   if (!existing) await User.create({ name: 'FoodBridge Admin', email, passwordHash: await bcrypt.hash(password,12), role: 'admin', city: 'Panvel', verified: true });
   console.log('Admin account ready. Existing account passwords are not changed.');
   if (process.argv.includes('--demo')) {
-    if (process.env.NODE_ENV === 'production') throw new Error('Demo seeding is not permitted in production.');
     for (const [role,name] of [['donor','Green Table Kitchen'],['ngo','Helping Hands Foundation'],['sponsor','Community Impact Fund']]) {
       const demoEmail = role + '@foodbridge.test';
       await User.updateOne({ email: demoEmail }, { $setOnInsert: { name, role, email: demoEmail, passwordHash: await bcrypt.hash('DemoOnly123!',12), city: 'Panvel', verified: true, registration: 'Demo only' } }, { upsert: true });

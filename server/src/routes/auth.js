@@ -2,7 +2,7 @@ import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import { Donation, User } from '../models/index.js';
 import { cleanText, requireValue } from '../domain/policy.js';
-import { authenticate, publicUser, tokenFor } from '../middleware/auth.js';
+import { authenticate, publicUser, tokenFor, demoBlocked } from '../middleware/auth.js';
 const router = Router();
 router.post('/register', async (req, res) => {
   const { role, password } = req.body;
@@ -10,6 +10,7 @@ router.post('/register', async (req, res) => {
   const email = cleanText(req.body.email, 'Email', 150).toLowerCase();
   requireValue(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email), 'Invalid email address.');
   requireValue(typeof password === 'string' && password.length >= 8 && Buffer.byteLength(password) <= 72, 'Password must contain 8–72 bytes.');
+  requireValue(!demoBlocked({ email }), 'Choose a different email address.');
   const name = cleanText(req.body.name, 'Name', 100);
   const city = cleanText(req.body.city, 'City', 80);
   const registration = role === 'sponsor' ? '' : cleanText(req.body.registration, 'Registration / donor identification details', 150);
@@ -21,7 +22,7 @@ router.post('/login', async (req, res) => {
   const email = cleanText(req.body.email, 'Email', 150).toLowerCase();
   requireValue(typeof req.body.password === 'string' && Buffer.byteLength(req.body.password) <= 72, 'Invalid credentials.', 401);
   const user = await User.findOne({ email }).select('+passwordHash');
-  requireValue(user && await bcrypt.compare(req.body.password, user.passwordHash), 'Invalid email or password.', 401);
+  requireValue(user && !demoBlocked(user) && await bcrypt.compare(req.body.password, user.passwordHash), 'Invalid email or password.', 401);
   res.json({ user: publicUser(user), token: tokenFor(user) });
 });
 router.get('/me', authenticate, (req, res) => res.json({ user: publicUser(req.user) }));
