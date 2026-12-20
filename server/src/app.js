@@ -1,4 +1,5 @@
 import express from 'express';
+import mongoose from 'mongoose';
 import cors from 'cors';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
@@ -12,10 +13,21 @@ import { AppError } from './domain/policy.js';
 export function createApp() {
   const app = express();
   app.disable('x-powered-by');
+  if (process.env.TRUST_PROXY === '1') app.set('trust proxy', 1);
   app.use(helmet());
   app.use(cors({ origin: process.env.CLIENT_ORIGIN || 'http://localhost:5173' }));
   app.use(express.json({ limit: '64kb' }));
-  app.get('/api/health', (req,res) => res.json({ status: 'ok' }));
+  app.use('/api', (req, res, next) => {
+    if (['POST','PATCH','PUT'].includes(req.method)) {
+      if (!req.is('application/json')) throw new AppError('Content-Type must be application/json.', 415);
+      if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) throw new AppError('A JSON object is required.', 400);
+    }
+    next();
+  });
+  app.get('/api/health', (req,res) => {
+    const connected = mongoose.connection.readyState === 1;
+    res.status(connected ? 200 : 503).json({ status: connected ? 'ok' : 'database unavailable' });
+  });
   app.use('/api/auth', rateLimit({ windowMs: 15 * 60 * 1000, limit: 50, standardHeaders: 'draft-7', legacyHeaders: false, message: { message: 'Too many sign-in attempts. Try again later.' } }), auth);
   app.use('/api/donations', donations);
   app.use('/api', platform);
@@ -36,3 +48,4 @@ export function createApp() {
   });
   return app;
 }
+
