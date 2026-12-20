@@ -22,6 +22,7 @@ export function alertsFor(action, donation, now = new Date()) {
   const alerts = [{ recipient, title: messages[action], at: now }];
   if (action === 'accept') {
     const cutoff = donation.pickupDeadline ?? donation.deadline;
+    if (!Number.isFinite(cutoff?.getTime())) return alerts;
     const at = new Date(Math.max(now.getTime(), cutoff.getTime() - 15 * 60000));
     for (const user of [donor, ngo]) {
       alerts.push({ recipient: user, title: 'Pickup due soon', at, pickupBy: cutoff });

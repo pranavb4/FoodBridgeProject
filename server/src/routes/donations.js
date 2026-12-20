@@ -122,8 +122,6 @@ router.post('/:id/action', verified, async (req,res) => {
   ensureTransition(d.status, target);
   set.status = target;
   const update = { $set: set, $push: { history: { status: target, by: req.user._id, at: new Date(), note } } };
-  const alerts = alertsFor(action, d);
-  if (alerts.length) update.$push.alerts = { $each: alerts };
   if (Object.keys(unset).length) update.$unset = unset;
   // A withdrawn request can be replaced before a donor acts on an old screen.
   const match = { _id: d._id, status: d.status, ...openUntil(d.status) };
@@ -134,6 +132,8 @@ router.post('/:id/action', verified, async (req,res) => {
     match.ngo = d.ngo;
     match.requestAt = d.requestAt;
   }
+  const alerts = alertsFor(action, d);
+  if (alerts.length) update.$push.alerts = { $each: alerts };
   const changed = await Donation.findOneAndUpdate(match, update, { new: true, runValidators: true });
   requireValue(changed, 'Status changed or the deadline passed. Refresh and try again.', 409);
   res.json({ donation: visible(changed, req.user) });
