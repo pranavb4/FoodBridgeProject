@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { existsSync } from 'node:fs';
 import auth from './routes/auth.js';
 import donations from './routes/donations.js';
+import notifications from './routes/notifications.js';
 import platform from './routes/platform.js';
 import { AppError } from './domain/policy.js';
 export function createApp() {
@@ -30,6 +31,7 @@ export function createApp() {
   });
   app.use('/api/auth', rateLimit({ windowMs: 15 * 60 * 1000, limit: 50, standardHeaders: 'draft-7', legacyHeaders: false, message: { message: 'Too many sign-in attempts. Try again later.' } }), auth);
   app.use('/api/donations', donations);
+  app.use('/api/notifications', notifications);
   app.use('/api', platform);
   app.use('/api', (req,res) => res.status(404).json({ message: 'API route not found.' }));
   const dist = fileURLToPath(new URL('../../client/dist/', import.meta.url));

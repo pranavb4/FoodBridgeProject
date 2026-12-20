@@ -8,6 +8,10 @@ const userSchema = new Schema({
   city: { type: String, required: true }, registration: { type: String, default: '' },
   verified: { type: Boolean, default: false }
 }, { timestamps: true });
+const alertSchema = new Schema({
+  recipient: ref('User'), title: { type: String, required: true },
+  at: { type: Date, required: true }, pickupBy: Date, readAt: Date
+});
 const donationSchema = new Schema({
   donor: ref('User'), name: String, category: String, holding: String, servings: Number,
   preparedAt: Date, pickupDeadline: Date, deadline: Date, temperature: Number, city: String, address: String, allergens: String,
@@ -17,12 +21,14 @@ const donationSchema = new Schema({
     packaging: Boolean, appearance: Boolean, storage: Boolean, label: Boolean, transport: Boolean, temperature: Number, checkedAt: Date
   }, distribution: { servings: Number, area: String, temperature: Number, checkedAt: Date },
   reason: String, rewardPaise: { type: Number, default: 0 },
+  alerts: { type: [alertSchema], select: false },
   history: [{ status: String, by: ref('User', false), at: { type: Date, default: Date.now }, note: String }]
 }, { timestamps: true });
 donationSchema.index({ status: 1, deadline: 1 });
 donationSchema.index({ status: 1, pickupDeadline: 1 });
 donationSchema.index({ donor: 1, createdAt: -1 });
 donationSchema.index({ ngo: 1 });
+donationSchema.index({ 'alerts.recipient': 1 });
 const sponsorshipSchema = new Schema({
   sponsor: ref('User'), title: { type: String, required: true }, amountPaise: Number, remainingPaise: Number
 }, { timestamps: true });

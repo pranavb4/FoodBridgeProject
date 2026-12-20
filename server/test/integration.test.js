@@ -45,6 +45,15 @@ test('MongoDB-backed end-to-end API workflow', { skip: !process.env.MONGODB_TEST
   assert.equal(listings.data.donations[0].address,undefined);
   const first = await action('request',ngo.token);
   assert.equal(first.status,200);
+  const inbox = async token => (await request('/notifications','GET',undefined,token)).data.items;
+  const [alert] = await inbox(donor.token);
+  assert.equal(alert.donationId, donationId);
+  assert.equal(first.data.donation.alerts, undefined);
+  const acknowledge = token => request('/notifications/read','PATCH',{ids:[alert._id]},token);
+  await acknowledge(ngo.token);
+  assert.equal((await inbox(donor.token))[0].readAt, undefined);
+  assert.equal((await acknowledge(donor.token)).status, 200);
+  assert.ok((await inbox(donor.token))[0].readAt);
   const oldRequest = {requestAt:first.data.donation.requestAt};
   assert.equal((await action('withdraw',donor.token,oldRequest)).status,403);
   const released = await action('withdraw',ngo.token,oldRequest);
@@ -74,6 +83,8 @@ test('MongoDB-backed end-to-end API workflow', { skip: !process.env.MONGODB_TEST
   assert.equal((await Sponsorship.findOne({sponsor:sponsor.user.id})).remainingPaise,89000);
   const rewards=await request('/rewards','GET',undefined,donor.token);
   assert.equal(rewards.data.rewards[0].amountPaise,11000);
+  assert.equal((await inbox(donor.token)).filter(item => item.title.includes('INR 110.00')).length, 1);
+  assert.ok((await inbox(ngo.token)).some(item => item.title.includes('accepted')));
   assert.equal((await request('/admin/users','GET',undefined,donor.token)).status,403);
   const late = await request('/donations','POST',payload,donor.token);
   assert.equal(late.status,201);

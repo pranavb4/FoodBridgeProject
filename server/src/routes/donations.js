@@ -3,6 +3,7 @@ import mongoose from 'mongoose';
 import { Donation, Reward, Sponsorship } from '../models/index.js';
 import { allow, authenticate, verified } from '../middleware/auth.js';
 import { ACTIVE, PICKUP_PENDING, cleanText, donationInput, ensureTransition, inspectInput, checkTemperature, requireValue, rewardFor } from '../domain/policy.js';
+import { alertsFor } from '../domain/notifications.js';
 const router = Router();
 router.use(authenticate);
 const own = (id, user) => String(id) === String(user._id);
@@ -23,6 +24,7 @@ async function expire(now = new Date()) {
 }
 function visible(d, user) {
   const data = d.toObject ? d.toObject() : d;
+  delete data.alerts;
   data.pickupDeadline ??= data.deadline;
   const donor = data.donor?._id ?? data.donor;
   const ngo = data.ngo?._id ?? data.ngo;
@@ -101,13 +103,14 @@ router.post('/:id/action', verified, async (req,res) => {
       let completed;
       // MongoDB transaction: concurrent distribution attempts cannot both pay.
       await mongoose.connection.transaction(async session => {
-        const current = await Donation.findOne({ _id: d._id, status: 'Collected', deadline: { $gt: new Date() }, ngo: req.user._id }).session(session);
+        const current = await Donation.findOne({ _id: d._id, status: 'Collected', deadline: { $gt: new Date() }, ngo: req.user._id }).select('+alerts').session(session);
         requireValue(current, 'Donation is no longer eligible for distribution.', 409);
         const amount = rewardFor(servings);
         const fund = await Sponsorship.findOneAndUpdate({ remainingPaise: { $gte: amount } }, { $inc: { remainingPaise: -amount } }, { sort: { createdAt: 1 }, new: true, session });
         current.status = 'Distributed';
         current.distribution = { servings, area, temperature, checkedAt: new Date() };
         current.rewardPaise = fund ? amount : 0;
+        current.alerts.push(...alertsFor(action, current));
         current.history.push({ status: 'Distributed', by: req.user._id, note: fund ? 'Simulated incentive recorded' : 'No single sponsorship has sufficient funds' });
         if (fund) await Reward.create([{ donation: current._id, donor: current.donor, sponsorship: fund._id, amountPaise: amount }], { session });
         await current.save({ session });
@@ -119,9 +122,12 @@ router.post('/:id/action', verified, async (req,res) => {
   ensureTransition(d.status, target);
   set.status = target;
   const update = { $set: set, $push: { history: { status: target, by: req.user._id, at: new Date(), note } } };
+  const alerts = alertsFor(action, d);
+  if (alerts.length) update.$push.alerts = { $each: alerts };
   if (Object.keys(unset).length) update.$unset = unset;
   // A withdrawn request can be replaced before a donor acts on an old screen.
   const match = { _id: d._id, status: d.status, ...openUntil(d.status) };
+  if (d.ngo) match.ngo = d.ngo;
   if (['accept', 'decline', 'withdraw'].includes(action)) {
     requireValue(d.requestAt && req.body.requestAt === d.requestAt.toISOString(),
       'This request has changed. Refresh the donation and try again.', 409);
