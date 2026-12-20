@@ -1,0 +1,108 @@
+import { Router } from 'express';
+import mongoose from 'mongoose';
+import { Donation, Reward, Sponsorship } from '../models/index.js';
+import { allow, authenticate, verified } from '../middleware/auth.js';
+import { ACTIVE, cleanText, donationInput, ensureTransition, inspectInput, checkTemperature, requireValue, rewardFor } from '../domain/policy.js';
+const router = Router();
+router.use(authenticate);
+const own = (id, user) => String(id) === String(user._id);
+const idCheck = id => requireValue(mongoose.isValidObjectId(id), 'Invalid donation ID.', 400);
+async function expire() {
+  await Donation.updateMany({ status: { $in: ACTIVE }, deadline: { $lte: new Date() } }, {
+    $set: { status: 'Expired' }, $push: { history: { status: 'Expired', at: new Date(), note: 'Consumption deadline passed' } }
+  });
+}
+function visible(d, user) {
+  const data = d.toObject ? d.toObject() : d;
+  const donor = data.donor?._id ?? data.donor;
+  const ngo = data.ngo?._id ?? data.ngo;
+  if (user.role !== 'admin' && !own(donor, user) && !(own(ngo, user) && ['Accepted','Collected','Distributed','Rejected'].includes(data.status))) delete data.address;
+  return data;
+}
+const populated = q => q.populate('donor', 'name city').populate('ngo', 'name city');
+router.get('/', async (req,res) => {
+  await expire();
+  let filter = {};
+  if (req.user.role === 'donor') filter = { donor: req.user._id };
+  if (req.user.role === 'ngo') filter = { $or: [{ status: 'Available' }, { ngo: req.user._id }] };
+  if (req.user.role === 'sponsor') filter = { status: 'Distributed' };
+  const data = await populated(Donation.find(filter)).sort({ createdAt: -1 }).limit(500);
+  res.json({ donations: data.map(d => visible(d, req.user)) });
+});
+router.post('/', allow('donor'), verified, async (req,res) => {
+  const fields = donationInput(req.body);
+  const donation = await Donation.create({ ...fields, donor: req.user._id, history: [{ status: 'Available', by: req.user._id }] });
+  res.status(201).json({ donation });
+});
+router.patch('/:id', allow('donor'), verified, async (req,res) => {
+  idCheck(req.params.id);
+  const fields = donationInput(req.body);
+  const donation = await Donation.findOneAndUpdate({ _id: req.params.id, donor: req.user._id, status: 'Available', deadline: { $gt: new Date() } }, { $set: fields }, { new: true, runValidators: true });
+  requireValue(donation, 'Only your available donation can be edited.', 409);
+  res.json({ donation });
+});
+router.post('/:id/action', verified, async (req,res) => {
+  idCheck(req.params.id);
+  await expire();
+  const d = await Donation.findById(req.params.id);
+  requireValue(d, 'Donation not found.', 404);
+  const { action } = req.body;
+  const donor = req.user.role === 'donor' && own(d.donor, req.user);
+  const ngo = req.user.role === 'ngo' && own(d.ngo, req.user);
+  const set = {}, unset = {};
+  let target, note;
+  switch(action) {
+    case 'request':
+      requireValue(req.user.role === 'ngo', 'Only NGOs can request food.', 403);
+      target = 'Requested'; set.ngo = req.user._id; set.requestAt = new Date(); break;
+    case 'accept':
+      requireValue(donor, 'Only the donor can accept.', 403);
+      target = 'Accepted'; break;
+    case 'decline':
+      requireValue(donor && d.status === 'Requested', 'No pending request to decline.', 403);
+      target = 'Available'; unset.ngo = 1; unset.requestAt = 1; note = 'Request declined'; break;
+    case 'cancel':
+      requireValue(donor, 'Only the donor can cancel.', 403);
+      target = 'Cancelled'; note = cleanText(req.body.reason, 'Reason', 200); set.reason = note; break;
+    case 'collect':
+      requireValue(ngo, 'Only the assigned NGO can inspect and collect.', 403);
+      target = 'Collected'; set.inspection = inspectInput(req.body, d); break;
+    case 'reject':
+      requireValue(ngo, 'Only the assigned NGO can reject after inspection.', 403);
+      target = 'Rejected'; note = cleanText(req.body.reason, 'Reason', 200); set.reason = note; break;
+    case 'distribute':
+      requireValue(ngo, 'Only the assigned NGO can confirm distribution.', 403);
+      ensureTransition(d.status, 'Distributed');
+      requireValue(d.deadline > new Date(), 'Donation expired.', 409);
+      requireValue(req.body.finalCheck === true, 'Confirm final food handling check.');
+      const servings = Number(req.body.servings);
+      requireValue(Number.isInteger(servings) && servings > 0 && servings <= d.servings, 'Enter the actual servings distributed.');
+      const area = cleanText(req.body.area, 'Distribution area', 100);
+      const temperature = d.holding === 'Shelf-stable' ? null : checkTemperature(req.body.temperature, d.holding, d.category);
+      let completed;
+      // MongoDB transaction: concurrent distribution attempts cannot both pay.
+      await mongoose.connection.transaction(async session => {
+        const current = await Donation.findOne({ _id: d._id, status: 'Collected', deadline: { $gt: new Date() }, ngo: req.user._id }).session(session);
+        requireValue(current, 'Donation is no longer eligible for distribution.', 409);
+        const amount = rewardFor(servings);
+        const fund = await Sponsorship.findOneAndUpdate({ remainingPaise: { $gte: amount } }, { $inc: { remainingPaise: -amount } }, { sort: { createdAt: 1 }, new: true, session });
+        current.status = 'Distributed';
+        current.distribution = { servings, area, temperature, checkedAt: new Date() };
+        current.rewardPaise = fund ? amount : 0;
+        current.history.push({ status: 'Distributed', by: req.user._id, note: fund ? 'Simulated incentive recorded' : 'No single sponsorship has sufficient funds' });
+        if (fund) await Reward.create([{ donation: current._id, donor: current.donor, sponsorship: fund._id, amountPaise: amount }], { session });
+        await current.save({ session });
+        completed = current;
+      });
+      return res.json({ donation: visible(completed, req.user) });
+    default: requireValue(false, 'Invalid action.');
+  }
+  ensureTransition(d.status, target);
+  set.status = target;
+  const update = { $set: set, $push: { history: { status: target, by: req.user._id, at: new Date(), note } } };
+  if (Object.keys(unset).length) update.$unset = unset;
+  const changed = await Donation.findOneAndUpdate({ _id: d._id, status: d.status, deadline: { $gt: new Date() } }, update, { new: true, runValidators: true });
+  requireValue(changed, 'Status changed. Refresh and try again.', 409);
+  res.json({ donation: visible(changed, req.user) });
+});
+export default router;
