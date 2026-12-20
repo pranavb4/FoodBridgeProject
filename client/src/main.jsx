@@ -5,6 +5,7 @@ import { Auth } from './pages/Auth';
 import { Dashboard } from './pages/Dashboard';
 import { api } from './api';
 import './styles.css';
+import './theme.css';
 function App(){
   const [session,setSession]=useState(null),[checking,setChecking]=useState(true);
   const [error, setError] = useState('');
