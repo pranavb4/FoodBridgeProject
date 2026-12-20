@@ -47,7 +47,7 @@ router.patch('/me', authenticate, async (req, res) => {
   }
   const user = await User.findOneAndUpdate(
     { _id: req.user._id, name: req.user.name, city: req.user.city },
-    { $set: changes }, { new: true, runValidators: true }
+    { $set: changes }, { returnDocument: 'after', runValidators: true }
   );
   requireValue(user, 'Profile has changed. Refresh and try again.', 409);
   res.json({ user: publicUser(user) });
@@ -66,7 +66,7 @@ router.patch('/password', authenticate, async (req, res) => {
   const user = await User.findOneAndUpdate(
     { _id: account._id, passwordHash: account.passwordHash },
     { $set: { passwordHash: await bcrypt.hash(newPassword, 12) }, $inc: { sessionVersion: 1 } },
-    { new: true }
+    { returnDocument: 'after' }
   );
   requireValue(user, 'Password already changed. Sign in again.', 409);
   res.json({ user: publicUser(user), token: tokenFor(user) });

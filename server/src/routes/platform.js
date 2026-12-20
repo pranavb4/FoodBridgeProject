@@ -86,7 +86,7 @@ router.patch('/admin/users/:id/verify', allow('admin'), async (req,res) => {
   const entry = { by: req.user._id, at: new Date(), action: verified ? 'Verified' : 'Revoked', name };
   const user = await User.findOneAndUpdate(
     { _id: req.params.id, name, verified: !verified, role: { $in: ['donor','ngo'] } },
-    { $set: { verified }, $push: { verificationLog: entry } }, { new: true }
+    { $set: { verified }, $push: { verificationLog: entry } }, { returnDocument: 'after' }
   );
   requireValue(user, 'Account changed. Refresh and review the details again.', 409);
   res.json({ user });

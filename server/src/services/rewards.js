@@ -5,7 +5,7 @@ import { dayWindow, eligibleAmount } from '../domain/rewards.js';
 // A shared donor write forces simultaneous transactions to retry with a fresh ledger.
 export async function lockDonor(donor, session) {
   const user = await User.findOneAndUpdate({ _id: donor, role: 'donor' },
-    { $inc: { rewardRevision: 1 } }, { session, new: true, timestamps: false });
+    { $inc: { rewardRevision: 1 } }, { session, returnDocument: 'after', timestamps: false });
   requireValue(user, 'Donor account missing.', 409);
   return user;
 }
@@ -29,7 +29,7 @@ export async function credit(donation, user, session, now) {
   const fund = await Sponsorship.findOneAndUpdate(
     { remainingPaise: { $gte: amount } },
     { $inc: { remainingPaise: -amount } },
-    { sort: { createdAt: 1, _id: 1 }, new: true, session });
+    { sort: { createdAt: 1, _id: 1 }, returnDocument: 'after', session });
   if (!fund) return 'No single sponsorship has sufficient funds';
   await Reward.create([{ donation: donation._id, donor: donation.donor,
     sponsorship: fund._id, amountPaise: amount, createdAt: now }], { session });

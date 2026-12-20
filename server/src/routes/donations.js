@@ -85,7 +85,7 @@ router.post('/', allow('donor'), verified, async (req,res) => {
 router.patch('/:id', allow('donor'), verified, async (req,res) => {
   idCheck(req.params.id);
   const fields = donationInput(req.body);
-  const donation = await Donation.findOneAndUpdate({ _id: req.params.id, donor: req.user._id, status: 'Available', ...openUntil('Available') }, { $set: fields }, { new: true, runValidators: true });
+  const donation = await Donation.findOneAndUpdate({ _id: req.params.id, donor: req.user._id, status: 'Available', ...openUntil('Available') }, { $set: fields }, { returnDocument: 'after', runValidators: true });
   requireValue(donation, 'Only your available donation before its pickup cutoff can be edited.', 409);
   res.json({ donation });
 });
@@ -98,7 +98,7 @@ router.post('/:id/pickup-code', allow('donor'), verified, async (req, res) => {
     const next = issuePickup(item);
     item = await Donation.findOneAndUpdate(
       { ...filter, pickupKey: item.pickupKey ?? null, ...openUntil('Accepted') },
-      { $set: next }, { new: true }).select(privateFields);
+      { $set: next }, { returnDocument: 'after' }).select(privateFields);
     requireValue(item, 'Pickup changed. Refresh and retry.', 409);
   }
   const available = item.pickupKey && item.pickupExpires > new Date() && item.pickupFailures < maxFailures;
@@ -145,7 +145,7 @@ router.post('/:id/action', verified, async (req,res) => {
       set.inspection = inspectInput(req.body, d);
       if (!checkPickup(d, req.body.code)) {
         const failed = await Donation.findOneAndUpdate(pickupMatch(d),
-          { $inc: { pickupFailures: 1 } }, { new: true }).select('+pickupFailures');
+          { $inc: { pickupFailures: 1 } }, { returnDocument: 'after' }).select('+pickupFailures');
         requireValue(failed, 'Pickup changed or code locked. Refresh and retry.', 409);
         const left = maxFailures - failed.pickupFailures;
         requireValue(left > 0, 'Code locked. Ask the donor for a new code.', 429);
@@ -226,7 +226,7 @@ router.post('/:id/action', verified, async (req,res) => {
     Object.assign(match, pickupMatch(d, now));
     set.pickupVerifiedAt = now;
   }
-  const changed = await Donation.findOneAndUpdate(match, update, { new: true, runValidators: true });
+  const changed = await Donation.findOneAndUpdate(match, update, { returnDocument: 'after', runValidators: true });
   if (!changed) await discardPhoto(set.inspectionImage);
   requireValue(changed, 'Status changed or the deadline passed. Refresh and try again.', 409);
   res.json({ donation: visible(changed, req.user) });
