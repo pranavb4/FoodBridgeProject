@@ -25,6 +25,12 @@ The simulated allowance defaults to INR 500 per donor per calendar day in India.
 
 When a donor has already distributed food with the same normalized name and preparation minute, the next distribution completes with its reward pending. Admins compare the two records under Review rewards and enter a reason. Approval uses the allowance on the decision date. If no credit is possible, approval leaves the item pending. Denial closes it without a payment. Only admins can see decision reasons. The queue shows the oldest 50 pending records.
 
+### Accounts, local matching and admin reports
+
+- Profile lets all roles edit their name and city. Donors and NGOs must finish active donations before renaming. A new name requires reapproval. City changes affect future matches and leave existing listings unchanged. Changing the password requires the current one and expires earlier sessions.
+- Local matches compares the whole profile city, ignoring case and extra whitespace. Verified donors see up to 50 verified NGO names and cities. Verified NGOs can request the first 50 open local pickups ordered by deadline. Matching uses no GPS or travel distance.
+- Reports shows admins the latest 500 donation history and verification events combined. Verification logging starts with this release. Activity and donation CSVs each cover up to 500 records, with UTC timestamps. Donations are ordered by creation date and reward values are simulated INR. Treat exports as private because they contain names and activity notes.
+
 ### Impact dashboard
 
 Overview counts food rescued in servings confirmed by NGOs. The chart shows today and the previous six calendar days in IST, including zero days. Lifetime OTP pickups count completed handovers even if the food was later rejected. Only distributed batches contribute servings and recorded simulated rewards. Donors see their listings and NGOs see assigned donations. Admins and sponsors see platform activity. The sponsor balance is personal. Statistics cover all matching records, including those beyond the 500-listing view.
@@ -178,6 +184,10 @@ References: [Render Node/Express deployment](https://render.com/docs/deploy-node
 | POST | /api/auth/register | Create donor/NGO/sponsor |
 | POST | /api/auth/login | Sign in |
 | GET | /api/auth/me | Current user |
+| PATCH | /api/auth/me | Edit name and city |
+| PATCH | /api/auth/password | Send currentPassword and newPassword to get a fresh session |
+| GET | /api/matches | Verified donor or NGO city matches |
+| GET | /api/admin/activity | Admin event and donation reports |
 | GET | /api/donations/:id/photos/:kind | Protected PNG for food or inspection |
 | GET | /api/donations | Role-scoped list |
 | POST | /api/donations | New donor listing |
@@ -192,7 +202,7 @@ References: [Render Node/Express deployment](https://render.com/docs/deploy-node
 | GET | /api/admin/reviews | List pending reward reviews |
 | PATCH | /api/admin/reviews/:id | Record Approved or Denied in decision with a required reason |
 | GET | /api/admin/users | Admin registration review |
-| PATCH | /api/admin/users/:id/verify | Admin status update |
+| PATCH | /api/admin/users/:id/verify | Admin status update with reviewed name and verified boolean |
 
 An NGO can withdraw its own pending request before the pickup cutoff. Withdrawal makes the donation available again and records the event in its history. For withdraw, accept and decline, include the listing's exact ISO requestAt value in the JSON body. A stale or missing timestamp returns HTTP 409. Refresh the listing before retrying.
 
@@ -204,7 +214,7 @@ Authorization header: Bearer <JWT>. Errors use a consistent JSON message (400 in
 npm test
 ```
 
-All 14 policy tests, 5 donation discovery tests, 7 notification tests, 9 reward tests, 5 photo tests, 5 pickup verification tests, 3 impact tests and 6 withdrawal API tests with stubbed database models passed and the Vite production build succeeded using the installed dependencies. The database integration test was skipped because MONGODB_TEST_URI was not configured. Manual browser workflow and full database integration testing are still pending.
+60 automated tests passed, including profile, password, city matching, admin permissions and CSV checks. The production build succeeded. The database integration test was skipped because MONGODB_TEST_URI was not configured. Manual browser workflow and full database integration testing are still pending.
 
 After installing dependencies, run the integration test on a dedicated **test-only Atlas cluster/user** with permission to create and drop the randomly named foodbridge_test_* database. Set MONGODB_TEST_URI in your terminal environment (not in source), then run npm test. The integration test validates account approval, role checks, invalid input, claiming, inspection, distribution, reward and funding balances, and the duplicate distribution guard. It is intentionally isolated from production data.
 
