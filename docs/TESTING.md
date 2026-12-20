@@ -1,0 +1,38 @@
+# Testing checklist
+
+## Unit tests (executed)
+
+12 pure business-policy tests passed in the restricted development workspace. One MongoDB integration test was skipped. Backend JavaScript syntax checked with node --check. npm registry DNS/network access unavailable, so no frontend runtime/build or live API/database claim.
+
+## Integration test (pending)
+
+Run npm install, npm test, then configure MONGODB_TEST_URI with a dedicated test server permitting isolated database creation and deletion. Run npm test again. Use MongoDB Atlas or a replica set; the distribution transaction requires it.
+
+## Manual QA (pending)
+
+| Scenario | Expected |
+| --- | --- |
+| Duplicate registration | 409 error; readable message |
+| Bad password | 401; readable message |
+| Donor before admin approval | Server refuses listing (403) |
+| Donor requests own food | No button; API 403 |
+| Valid listing | Available, correct role visibility |
+| Invalid/non-numeric quantity | Rejected |
+| Expired deadline | Rejected; current listing expires |
+| NGO requests | Requested; one active request |
+| Donor declines | Available again |
+| Unassigned NGO tries collecting | 403 |
+| Invalid inspection/temperature | Error; no status change |
+| Approved physical check | Collected |
+| Distribution without final check | Rejected |
+| Successful distribution with budget | Distributed; one correct reward and fund decrement |
+| Retry distribution | 409; no duplicate reward |
+| Distribution without funds | Distributed; reward ₹0 |
+| Donor edits after request | 409 |
+| Cancel or reject | Reason stored and visible |
+| Sponsor creates invalid amount | 400 |
+| Refresh after expiry/session expiry | Updated data or sign-in |
+| Desktop/mobile widths | Controls readable, keyboard-accessible |
+| Production build | React assets served by Express and health route responds |
+
+Document execution dates and results when running above; do not label pending tests as passed.
