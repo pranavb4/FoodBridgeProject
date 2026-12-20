@@ -1,3 +1,4 @@
+import { issuePickup, pickupCode } from '../src/domain/pickup.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { crc32, deflateSync } from 'node:zlib';
@@ -97,6 +98,7 @@ test('photo API returns PNG only to allowed accounts and excludes bytes from cre
   const assigned = '000000000000000000000002';
   const row = { _id:record._id, donor:id, ngo:assigned, status:'Accepted', holding:'Shelf-stable',
     pickupDeadline:new Date(Date.now()+60000), deadline:new Date(Date.now()+120000) };
+  Object.assign(row, issuePickup(row));
   t.mock.method(Donation,'updateMany',async()=>({}));
   Donation.findById.mock.mockImplementation(()=>row);
   const update = t.mock.method(Donation,'findOneAndUpdate', async (filter,changes) => {
@@ -107,7 +109,7 @@ test('photo API returns PNG only to allowed accounts and excludes bytes from cre
   user.role='ngo';
   user._id=assigned;
   const inspected = await fetch(url+'/'+record._id+'/action',{method:'POST',headers,
-    body:JSON.stringify({action:'collect',photo:sample(),packaging:true,appearance:true,
+    body:JSON.stringify({action:'collect',code:pickupCode(row),photo:sample(),packaging:true,appearance:true,
       storage:true,label:true,transport:true})});
   assert.equal(inspected.status,200);
   assert.equal(update.mock.callCount(),1);

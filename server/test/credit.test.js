@@ -6,7 +6,7 @@ import { credit } from '../src/services/rewards.js';
 function setup(t, total, funded = true) {
   process.env.DAILY_REWARD_RUPEES = '500';
   const session = {};
-  const donation = { donor: 'donor', _id: 'meal', distribution: { servings: 30 }, rewardPaise: 0 };
+  const donation = { pickupVerifiedAt: new Date(), donor: 'donor', _id: 'meal', distribution: { servings: 30 }, rewardPaise: 0 };
   t.mock.method(Reward, 'aggregate', () => ({ session: async () => [{ total }] }));
   const debit = t.mock.method(Sponsorship, 'findOneAndUpdate', async () => funded ? { _id: 'campaign' } : null);
   const insert = t.mock.method(Reward, 'create', async () => []);

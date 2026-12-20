@@ -72,9 +72,18 @@ test('MongoDB-backed end-to-end API workflow', { skip: !process.env.MONGODB_TEST
   assert.equal((await action('withdraw',ngo.token,current)).status,409);
   const accepted=await request('/donations','GET',undefined,ngo.token);
   assert.equal(accepted.data.donations[0].address,'Test pickup');
-  const inspection={packaging:true,appearance:true,storage:true,label:true,transport:true,temperature:68};
+  const codeUrl = '/donations/'+donationId+'/pickup-code';
+  assert.equal((await request(codeUrl,'POST',{},ngo.token)).status,403);
+  const credentials = await request(codeUrl,'POST',{},donor.token);
+  assert.match(credentials.data.code,/^[0-9]{6}$/);
+  assert.equal(accepted.data.donations[0].pickupKey,undefined);
+  const inspection={code:credentials.data.code,packaging:true,appearance:true,storage:true,label:true,transport:true,temperature:68};
   assert.equal((await action('collect',ngo.token,{...inspection,temperature:30})).status,400);
-  assert.equal((await action('collect',ngo.token,inspection)).status,200);
+  const collected = await action('collect',ngo.token,inspection);
+  assert.equal(collected.status,200);
+  assert.ok(collected.data.donation.pickupVerifiedAt);
+  assert.equal((await action('collect',ngo.token,inspection)).status,409);
+  assert.equal((await request(codeUrl,'POST',{},donor.token)).status,404);
   // Once collected, a passed pickup cutoff must not interrupt a timely distribution.
   await Donation.updateOne({_id:donationId},{$set:{pickupDeadline:new Date(Date.now()-1000)}});
   assert.equal((await action('distribute',ngo.token,{servings:11,area:'Panvel',temperature:66,finalCheck:true})).status,200);
@@ -87,7 +96,7 @@ test('MongoDB-backed end-to-end API workflow', { skip: !process.env.MONGODB_TEST
   assert.ok((await inbox(ngo.token)).some(item => item.title.includes('accepted')));
   assert.equal((await request('/admin/users','GET',undefined,donor.token)).status,403);
   // A second distribution for the same batch must not immediately draw down funds.
-  const duplicate = await Donation.create({ ...payload, name: ' TEST   rice ', status: 'Collected',
+  const duplicate = await Donation.create({ ...payload, name: ' TEST   rice ', status: 'Collected', pickupVerifiedAt: new Date(),
     donor: donor.user.id, ngo: ngo.user.id });
   const sent = await request('/donations/'+duplicate._id+'/action','POST',{
     action:'distribute',servings:10,area:'Panvel',temperature:66,finalCheck:true

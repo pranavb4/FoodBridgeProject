@@ -8,6 +8,8 @@ import { ACTIVE, PICKUP_PENDING, cleanText, donationInput, ensureTransition, ins
 import { alertsFor } from '../domain/notifications.js';
 import { mayViewPhoto } from '../domain/photos.js';
 import { storePhoto, readPhoto, discardPhoto } from '../services/photos.js';
+import { issuePickup, pickupCode, checkPickup, pickupMatch, privateFields, maxFailures } from '../domain/pickup.js';
+const clearPickup = { pickupKey: 1, pickupExpires: 1, pickupFailures: 1 };
 const router = Router();
 router.use((req, res, next) => req.user ? next() : authenticate(req, res, next));
 const own = (id, user) => String(id) === String(user._id);
@@ -20,14 +22,17 @@ function openUntil(status, now = new Date()) {
 }
 async function expire(now = new Date()) {
   await Donation.updateMany({ status: { $in: ACTIVE }, deadline: { $lte: now } }, {
-    $set: { status: 'Expired' }, $push: { history: { status: 'Expired', at: now, note: 'Consumption deadline passed' } }
+    $set: { status: 'Expired' }, $unset: clearPickup, $push: { history: { status: 'Expired', at: now, note: 'Consumption deadline passed' } }
   });
   await Donation.updateMany({ status: { $in: PICKUP_PENDING }, pickupDeadline: { $type: 'date', $lte: now } }, {
-    $set: { status: 'Expired' }, $push: { history: { status: 'Expired', at: now, note: 'Pickup deadline passed before collection' } }
+    $set: { status: 'Expired' }, $unset: clearPickup, $push: { history: { status: 'Expired', at: now, note: 'Pickup deadline passed before collection' } }
   });
 }
 function visible(d, user) {
   const data = d.toObject ? d.toObject() : d;
+  delete data.pickupKey;
+  delete data.pickupFailures;
+  delete data.pickupExpires;
   delete data.foodImage;
   delete data.inspectionImage;
   if (!mayViewPhoto(user, data, 'inspection')) delete data.hasInspectionImage;
@@ -84,10 +89,27 @@ router.patch('/:id', allow('donor'), verified, async (req,res) => {
   requireValue(donation, 'Only your available donation before its pickup cutoff can be edited.', 409);
   res.json({ donation });
 });
+router.post('/:id/pickup-code', allow('donor'), verified, async (req, res) => {
+  idCheck(req.params.id);
+  const filter = { _id: req.params.id, donor: req.user._id, status: 'Accepted', ...openUntil('Accepted') };
+  let item = await Donation.findOne(filter).select(privateFields);
+  requireValue(item, 'No active pickup for this donation.', 404);
+  if (req.body.renew === true) {
+    const next = issuePickup(item);
+    item = await Donation.findOneAndUpdate(
+      { ...filter, pickupKey: item.pickupKey ?? null, ...openUntil('Accepted') },
+      { $set: next }, { new: true }).select(privateFields);
+    requireValue(item, 'Pickup changed. Refresh and retry.', 409);
+  }
+  const available = item.pickupKey && item.pickupExpires > new Date() && item.pickupFailures < maxFailures;
+  res.set('Cache-Control', 'private, no-store').json(available
+    ? { code: pickupCode(item), expires: item.pickupExpires } : { needsRenewal: true });
+});
+
 router.post('/:id/action', verified, async (req,res) => {
   idCheck(req.params.id);
   await expire();
-  const d = await Donation.findById(req.params.id);
+  const d = await Donation.findById(req.params.id, privateFields);
   requireValue(d, 'Donation not found.', 404);
   const { action } = req.body;
   const donor = req.user.role === 'donor' && own(d.donor, req.user);
@@ -118,7 +140,19 @@ router.post('/:id/action', verified, async (req,res) => {
       target = 'Cancelled'; note = cleanText(req.body.reason, 'Reason', 200); set.reason = note; break;
     case 'collect':
       requireValue(ngo, 'Only the assigned NGO can inspect and collect.', 403);
-      target = 'Collected'; set.inspection = inspectInput(req.body, d); break;
+      target = 'Collected';
+      ensureTransition(d.status, target);
+      set.inspection = inspectInput(req.body, d);
+      if (!checkPickup(d, req.body.code)) {
+        const failed = await Donation.findOneAndUpdate(pickupMatch(d),
+          { $inc: { pickupFailures: 1 } }, { new: true }).select('+pickupFailures');
+        requireValue(failed, 'Pickup changed or code locked. Refresh and retry.', 409);
+        const left = maxFailures - failed.pickupFailures;
+        requireValue(left > 0, 'Code locked. Ask the donor for a new code.', 429);
+        requireValue(false, 'Incorrect code. Attempts remaining: ' + left + '.');
+      }
+      note = 'Pickup code verified';
+      break;
     case 'reject':
       requireValue(ngo, 'Only the assigned NGO can reject after inspection.', 403);
       target = 'Rejected'; note = cleanText(req.body.reason, 'Reason', 200); set.reason = note; break;
@@ -147,7 +181,10 @@ router.post('/:id/action', verified, async (req,res) => {
         }).select('name').sort({ 'distribution.checkedAt': 1 }).session(session).lean();
         const match = prior.find(item => sameFood(item.name, current.name));
         let outcome;
-        if (match) {
+        if (!current.pickupVerifiedAt) {
+          outcome = 'Legacy collection without a verified pickup. No reward issued.';
+          current.alerts.push({ recipient: current.donor, title: outcome, at: now });
+        } else if (match) {
           current.review = { state: 'Pending', match: match._id };
           outcome = 'Distribution recorded. Reward awaiting review.';
           current.alerts.push({ recipient: current.donor, title: outcome, at: now });
@@ -165,6 +202,7 @@ router.post('/:id/action', verified, async (req,res) => {
   ensureTransition(d.status, target);
   set.status = target;
   const update = { $set: set, $push: { history: { status: target, by: req.user._id, at: new Date(), note } } };
+  if (['collect','cancel','reject'].includes(action)) Object.assign(unset, clearPickup);
   if (Object.keys(unset).length) update.$unset = unset;
   // A withdrawn request can be replaced before a donor acts on an old screen.
   const match = { _id: d._id, status: d.status, ...openUntil(d.status) };
@@ -175,12 +213,18 @@ router.post('/:id/action', verified, async (req,res) => {
     match.ngo = d.ngo;
     match.requestAt = d.requestAt;
   }
+  if (action === 'accept') Object.assign(set, issuePickup(d));
   const alerts = alertsFor(action, d);
   if (alerts.length) update.$push.alerts = { $each: alerts };
   if (['collect', 'reject'].includes(action) && req.body.photo) {
     set.inspectionImage = await storePhoto(req.body.photo);
     set.hasInspectionImage = true;
     Object.assign(match, openUntil(d.status));
+  }
+  if (action === 'collect') {
+    const now = new Date();
+    Object.assign(match, pickupMatch(d, now));
+    set.pickupVerifiedAt = now;
   }
   const changed = await Donation.findOneAndUpdate(match, update, { new: true, runValidators: true });
   if (!changed) await discardPhoto(set.inspectionImage);

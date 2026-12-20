@@ -15,6 +15,10 @@ const alertSchema = new Schema({
 });
 const photoSchema = new Schema({ bytes: Buffer, cloudId: String }, { _id: false });
 const donationSchema = new Schema({
+  pickupKey: { type: String, select: false },
+  pickupExpires: { type: Date, select: false },
+  pickupFailures: { type: Number, select: false },
+  pickupVerifiedAt: Date,
   foodImage: { type: photoSchema, select: false },
   inspectionImage: { type: photoSchema, select: false },
   hasFoodImage: Boolean, hasInspectionImage: Boolean,

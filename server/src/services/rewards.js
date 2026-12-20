@@ -20,6 +20,7 @@ export async function creditedToday(donor, now, session = null) {
 
 // Call only inside a transaction after acquiring the donor write lock.
 export async function credit(donation, user, session, now) {
+  if (!donation.pickupVerifiedAt) return 'Pickup verification required. No reward issued.';
   if (!user.verified) return 'Donor verification required. No reward issued.';
   const total = await creditedToday(donation.donor, now, session);
   const servings = donation.distribution.servings;
