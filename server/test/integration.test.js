@@ -1,0 +1,62 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+
+test('MongoDB-backed end-to-end API workflow', { skip: !process.env.MONGODB_TEST_URI }, async t => {
+  process.env.JWT_SECRET = 'test-only-jwt-secret-with-more-than-32-characters';
+  const { default: mongoose } = await import('mongoose');
+  const { default: bcrypt } = await import('bcryptjs');
+  const { User, Sponsorship, Reward } = await import('../src/models/index.js');
+  const { createApp } = await import('../src/app.js');
+  const dbName = 'foodbridge_test_' + randomUUID().replaceAll('-', '');
+  await mongoose.connect(process.env.MONGODB_TEST_URI, { dbName });
+  const server = createApp().listen(0, '127.0.0.1');
+  await new Promise(resolve => server.once('listening',resolve));
+  t.after(async()=>{
+    await new Promise(resolve=>server.close(resolve));
+    // Only the randomly named isolated test database created above is dropped.
+    if (mongoose.connection.name === dbName) await mongoose.connection.dropDatabase();
+    await mongoose.disconnect();
+  });
+  const base='http://127.0.0.1:'+server.address().port+'/api';
+  async function request(route,method='GET',body,token){
+    const response=await fetch(base+route,{method,headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},...(body?{body:JSON.stringify(body)}:{})});
+    return {status:response.status,data:await response.json()};
+  }
+  const pass='Testing123!';
+  await User.create({name:'Admin',email:'admin@test.example',passwordHash:await bcrypt.hash(pass,4),role:'admin',city:'Panvel',verified:true});
+  const login=async email=>(await request('/auth/login','POST',{email,password:pass})).data.token;
+  const admin=await login('admin@test.example');
+  const register=async role=>{
+    const r=await request('/auth/register','POST',{name:role,email:role+'@test.example',password:pass,role,city:'Panvel',registration:'Test only'});
+    assert.equal(r.status,201);return r.data;
+  };
+  const donor=await register('donor'),ngo=await register('ngo'),sponsor=await register('sponsor');
+  const payload={name:'Test rice',category:'Vegetarian',holding:'Hot',servings:12,preparedAt:new Date(Date.now()-60000),deadline:new Date(Date.now()+3600000),temperature:67,city:'Panvel',address:'Test pickup',allergens:'Rice',unserved:true,cleanPackaging:true,storageConfirmed:true};
+  assert.equal((await request('/donations','POST',payload,donor.token)).status,403);
+  for (const user of [donor,ngo]) assert.equal((await request('/admin/users/'+user.user.id+'/verify','PATCH',{verified:true},admin)).status,200);
+  assert.equal((await request('/auth/login','POST',{email:'donor@test.example',password:'bad'})).status,401);
+  assert.equal((await request('/sponsorships','POST',{title:'Test campaign',amount:1000},sponsor.token)).status,201);
+  assert.equal((await request('/donations','POST',{...payload,servings:0},donor.token)).status,400);
+  const created=await request('/donations','POST',payload,donor.token);assert.equal(created.status,201);
+  const donationId=created.data.donation._id;
+  const action=(name,token,body={})=>request('/donations/'+donationId+'/action','POST',{...body,action:name},token);
+  const listings=await request('/donations','GET',undefined,ngo.token);
+  assert.equal(listings.data.donations[0].address,undefined);
+  assert.equal((await action('request',ngo.token)).status,200);
+  assert.equal((await action('request',ngo.token)).status,409);
+  assert.equal((await action('accept',ngo.token)).status,403);
+  assert.equal((await action('accept',donor.token)).status,200);
+  const accepted=await request('/donations','GET',undefined,ngo.token);
+  assert.equal(accepted.data.donations[0].address,'Test pickup');
+  const inspection={packaging:true,appearance:true,storage:true,label:true,transport:true,temperature:68};
+  assert.equal((await action('collect',ngo.token,{...inspection,temperature:30})).status,400);
+  assert.equal((await action('collect',ngo.token,inspection)).status,200);
+  assert.equal((await action('distribute',ngo.token,{servings:11,area:'Panvel',temperature:66,finalCheck:true})).status,200);
+  assert.equal((await action('distribute',ngo.token,{servings:11,area:'Panvel',temperature:66,finalCheck:true})).status,409);
+  assert.equal(await Reward.countDocuments({donation:donationId}),1);
+  assert.equal((await Sponsorship.findOne({sponsor:sponsor.user.id})).remainingPaise,89000);
+  const rewards=await request('/rewards','GET',undefined,donor.token);
+  assert.equal(rewards.data.rewards[0].amountPaise,11000);
+  assert.equal((await request('/admin/users','GET',undefined,donor.token)).status,403);
+});
