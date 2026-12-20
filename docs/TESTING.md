@@ -2,7 +2,7 @@
 
 ## Unit tests (executed)
 
-14 policy tests and 5 Express API tests with stubbed database models passed. One MongoDB integration test was skipped. The React production build succeeded after the installed dependencies were made available. No claim is made of full browser or live API/database testing.
+14 policy tests, 5 donation discovery tests and 5 Express API tests with stubbed database models passed. One MongoDB integration test was skipped. The React production build succeeded after the installed dependencies were made available. No claim is made of full browser or live API/database testing.
 
 ## Integration test (pending)
 
@@ -12,6 +12,8 @@ Run npm install, npm test, then configure MONGODB_TEST_URI with a dedicated test
 
 | Scenario | Expected |
 | --- | --- |
+| NGO city filter | Panvel excludes New Panvel. Reset restores all cities. |
+| Earliest pickup first | Upcoming uncollected listings appear before collected or past listings. |
 | Duplicate registration | 409 error; readable message |
 | Bad password | 401; readable message |
 | Donor before admin approval | Server refuses listing (403) |

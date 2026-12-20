@@ -9,7 +9,7 @@ Restaurants and households may have surplus food, while NGOs need reliable donat
 | Role | Features |
 | --- | --- |
 | Donor | Register, post/edit eligible food, accept/decline an NGO request, cancel, review rewards |
-| NGO | Browse/filter available donations, request food, inspect and collect, reject, record distribution |
+| NGO | Filter by pickup city and status, sort by earliest pickup or newest, request food, inspect and collect, reject, record distribution |
 | Sponsor | Create simulated sponsorship budgets, see remaining funds and reward records |
 | Admin | Review donor/NGO account details, approve/revoke access, view platform activity |
 
@@ -18,6 +18,10 @@ Restaurants and households may have surplus food, while NGOs need reliable donat
 - Validated lifecycle, atomic claim and status updates, expiry detection, inspection and final distribution checks. Uncollected food expires at its pickup cutoff; collected food must be distributed before its consumption deadline.
 - Integer-paise reward ledger with one reward per donation. Simulated ₹10 per actual serving, capped at 30 servings per donation; eligible funding is allocated from the oldest single sponsorship with sufficient balance. No allocation if no campaign can cover the entire amount.
 - React dashboards, search and filtering, status history, and responsive layout.
+
+### Finding donations
+
+NGOs can open Donations and choose their city or browse all cities. Upcoming pickups appear first by default. Newest first restores the original listing order. The city selector uses exact city names after normalizing case and spacing, so Panvel and New Panvel remain separate. The filters operate on up to 500 loaded donations. Refresh to update the list as deadlines pass.
 
 ## Technology
 
@@ -162,7 +166,7 @@ Authorization header: Bearer <JWT>. Errors use a consistent JSON message (400 in
 npm test
 ```
 
-All 14 policy tests and 5 withdrawal API tests with stubbed database models passed and the Vite production build succeeded using the installed dependencies. The database integration test was skipped because MONGODB_TEST_URI was not configured. Manual browser workflow and full database integration testing are still pending.
+All 14 policy tests, 5 donation discovery tests and 5 withdrawal API tests with stubbed database models passed and the Vite production build succeeded using the installed dependencies. The database integration test was skipped because MONGODB_TEST_URI was not configured. Manual browser workflow and full database integration testing are still pending.
 
 After installing dependencies, run the integration test on a dedicated **test-only Atlas cluster/user** with permission to create and drop the randomly named foodbridge_test_* database. Set MONGODB_TEST_URI in your terminal environment (not in source), then run npm test. The integration test validates account approval, role checks, invalid input, claiming, inspection, distribution, reward and funding balances, and the duplicate distribution guard. It is intentionally isolated from production data.
 
