@@ -8,6 +8,7 @@ test('MongoDB-backed end-to-end API workflow', { skip: !process.env.MONGODB_TEST
   const { default: bcrypt } = await import('bcryptjs');
   const { User, Donation, Sponsorship, Reward } = await import('../src/models/index.js');
   const { createApp } = await import('../src/app.js');
+  process.env.DAILY_REWARD_RUPEES = '500';
   const dbName = 'foodbridge_test_' + randomUUID().replaceAll('-', '');
   await mongoose.connect(process.env.MONGODB_TEST_URI, { dbName });
   const server = createApp().listen(0, '127.0.0.1');
@@ -23,6 +24,8 @@ test('MongoDB-backed end-to-end API workflow', { skip: !process.env.MONGODB_TEST
     const response=await fetch(base+route,{method,headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},...(body?{body:JSON.stringify(body)}:{})});
     return {status:response.status,data:await response.json()};
   }
+  await Promise.all([User.init(), Donation.init(), Sponsorship.init(), Reward.init()]);
+  assert.equal((await request('/health')).status, 200);
   const pass='Testing123!';
   await User.create({name:'Admin',email:'admin@test.example',passwordHash:await bcrypt.hash(pass,4),role:'admin',city:'Panvel',verified:true});
   const login=async email=>(await request('/auth/login','POST',{email,password:pass})).data.token;
@@ -88,6 +91,9 @@ test('MongoDB-backed end-to-end API workflow', { skip: !process.env.MONGODB_TEST
   assert.equal(accepted.data.donations[0].pickupKey,undefined);
   const inspection={code:credentials.data.code,packaging:true,appearance:true,storage:true,label:true,transport:true,temperature:68};
   assert.equal((await action('collect',ngo.token,{...inspection,temperature:30})).status,400);
+  const wrongCode = inspection.code === '000000' ? '999999' : '000000';
+  assert.equal((await action('collect', ngo.token, { ...inspection, code: wrongCode })).status, 400);
+  assert.equal((await Donation.findById(donationId)).status, 'Accepted');
   const collected = await action('collect',ngo.token,inspection);
   assert.equal(collected.status,200);
   assert.ok(collected.data.donation.pickupVerifiedAt);
@@ -95,8 +101,11 @@ test('MongoDB-backed end-to-end API workflow', { skip: !process.env.MONGODB_TEST
   assert.equal((await request(codeUrl,'POST',{},donor.token)).status,404);
   // Once collected, a passed pickup cutoff must not interrupt a timely distribution.
   await Donation.updateOne({_id:donationId},{$set:{pickupDeadline:new Date(Date.now()-1000)}});
-  assert.equal((await action('distribute',ngo.token,{servings:11,area:'Panvel',temperature:66,finalCheck:true})).status,200);
-  assert.equal((await action('distribute',ngo.token,{servings:11,area:'Panvel',temperature:66,finalCheck:true})).status,409);
+  const distribute = () => action('distribute', ngo.token, {
+    servings: 11, area: 'Panvel', temperature: 66, finalCheck: true
+  });
+  const attempts = await Promise.all([distribute(), distribute()]);
+  assert.deepEqual(attempts.map(r => r.status).sort(), [200, 409]);
   assert.equal(await Reward.countDocuments({donation:donationId}),1);
   assert.equal((await Sponsorship.findOne({sponsor:sponsor.user.id})).remainingPaise,89000);
   const rewards=await request('/rewards','GET',undefined,donor.token);
