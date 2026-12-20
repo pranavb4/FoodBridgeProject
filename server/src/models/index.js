@@ -13,7 +13,11 @@ const alertSchema = new Schema({
   recipient: ref('User'), title: { type: String, required: true },
   at: { type: Date, required: true }, pickupBy: Date, readAt: Date
 });
+const photoSchema = new Schema({ bytes: Buffer, cloudId: String }, { _id: false });
 const donationSchema = new Schema({
+  foodImage: { type: photoSchema, select: false },
+  inspectionImage: { type: photoSchema, select: false },
+  hasFoodImage: Boolean, hasInspectionImage: Boolean,
   donor: ref('User'), name: String, category: String, holding: String, servings: Number,
   preparedAt: Date, pickupDeadline: Date, deadline: Date, temperature: Number, city: String, address: String, allergens: String,
   unserved: Boolean, cleanPackaging: Boolean, storageConfirmed: Boolean,

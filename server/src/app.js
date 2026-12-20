@@ -6,6 +6,7 @@ import rateLimit from 'express-rate-limit';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { existsSync } from 'node:fs';
+import { authenticate, verified } from './middleware/auth.js';
 import auth from './routes/auth.js';
 import donations from './routes/donations.js';
 import reviews from './routes/reviews.js';
@@ -18,6 +19,8 @@ export function createApp() {
   if (process.env.TRUST_PROXY === '1') app.set('trust proxy', 1);
   app.use(helmet());
   app.use(cors({ origin: process.env.CLIENT_ORIGIN || 'http://localhost:5173' }));
+  // Only authenticated donation writes need the larger photo payload.
+  app.post(['/api/donations', '/api/donations/:id/action'], authenticate, verified, express.json({ limit: '4300kb' }));
   app.use(express.json({ limit: '64kb' }));
   app.use('/api', (req, res, next) => {
     if (['POST','PATCH','PUT'].includes(req.method)) {
@@ -47,6 +50,7 @@ export function createApp() {
     if (err.code === 11000) { status = 409; message = 'Duplicate record.'; }
     if (['ValidationError','CastError'].includes(err.name)) { status = 400; message = 'Invalid input.'; }
     if (err instanceof SyntaxError && 'body' in err) { status = 400; message = 'Invalid JSON.'; }
+    if (status === 413) message = 'The upload is too large.';
     if (status >= 500) { console.error(err); message = 'Unexpected server error. Please try again.'; }
     res.status(status).json({ message });
   });

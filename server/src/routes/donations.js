@@ -6,8 +6,10 @@ import { Donation } from '../models/index.js';
 import { allow, authenticate, verified } from '../middleware/auth.js';
 import { ACTIVE, PICKUP_PENDING, cleanText, donationInput, ensureTransition, inspectInput, checkTemperature, requireValue } from '../domain/policy.js';
 import { alertsFor } from '../domain/notifications.js';
+import { mayViewPhoto } from '../domain/photos.js';
+import { storePhoto, readPhoto, discardPhoto } from '../services/photos.js';
 const router = Router();
-router.use(authenticate);
+router.use((req, res, next) => req.user ? next() : authenticate(req, res, next));
 const own = (id, user) => String(id) === String(user._id);
 const idCheck = id => requireValue(mongoose.isValidObjectId(id), 'Invalid donation ID.', 400);
 // Check the applicable cutoff in the database as part of each conditional write.
@@ -26,6 +28,10 @@ async function expire(now = new Date()) {
 }
 function visible(d, user) {
   const data = d.toObject ? d.toObject() : d;
+  delete data.foodImage;
+  delete data.inspectionImage;
+  if (!mayViewPhoto(user, data, 'inspection')) delete data.hasInspectionImage;
+  if (!mayViewPhoto(user, data, 'food')) delete data.hasFoodImage;
   delete data.alerts;
   if (user.role !== 'admin') {
     if (user.role === 'donor' && data.review?.state) data.review = { state: data.review.state };
@@ -47,10 +53,29 @@ router.get('/', async (req,res) => {
   const data = await populated(Donation.find(filter)).sort({ createdAt: -1 }).limit(500);
   res.json({ donations: data.map(d => visible(d, req.user)) });
 });
+router.get('/:id/photos/:kind', async (req, res) => {
+  const { id, kind } = req.params;
+  idCheck(id);
+  requireValue(['food', 'inspection'].includes(kind), 'Photo not found.', 404);
+  const field = kind + 'Image';
+  const donation = await Donation.findById(id).select('donor ngo status +' + field);
+  requireValue(donation && mayViewPhoto(req.user, donation, kind) && donation[field], 'Photo not found.', 404);
+  const bytes = await readPhoto(donation[field]);
+  res.set('Cache-Control', 'private, no-store').type('image/png').send(Buffer.from(bytes));
+});
+
 router.post('/', allow('donor'), verified, async (req,res) => {
   const fields = donationInput(req.body);
+  if (req.body.photo) {
+    fields.foodImage = await storePhoto(req.body.photo);
+    fields.hasFoodImage = true;
+    if (fields.pickupDeadline <= new Date()) {
+      await discardPhoto(fields.foodImage);
+      requireValue(false, 'Pickup deadline passed during upload.', 409);
+    }
+  }
   const donation = await Donation.create({ ...fields, donor: req.user._id, history: [{ status: 'Available', by: req.user._id }] });
-  res.status(201).json({ donation });
+  res.status(201).json({ donation: visible(donation, req.user) });
 });
 router.patch('/:id', allow('donor'), verified, async (req,res) => {
   idCheck(req.params.id);
@@ -152,7 +177,13 @@ router.post('/:id/action', verified, async (req,res) => {
   }
   const alerts = alertsFor(action, d);
   if (alerts.length) update.$push.alerts = { $each: alerts };
+  if (['collect', 'reject'].includes(action) && req.body.photo) {
+    set.inspectionImage = await storePhoto(req.body.photo);
+    set.hasInspectionImage = true;
+    Object.assign(match, openUntil(d.status));
+  }
   const changed = await Donation.findOneAndUpdate(match, update, { new: true, runValidators: true });
+  if (!changed) await discardPhoto(set.inspectionImage);
   requireValue(changed, 'Status changed or the deadline passed. Refresh and try again.', 409);
   res.json({ donation: visible(changed, req.user) });
 });
