@@ -214,11 +214,22 @@ Authorization header: Bearer <JWT>. Errors use a consistent JSON message (400 in
 npm test
 ```
 
-60 automated tests passed, including profile, password, city matching, admin permissions and CSV checks. The production build succeeded. The database integration test was skipped because MONGODB_TEST_URI was not configured. Manual browser workflow and full database integration testing are still pending.
+63 automated tests passed, including dashboard recovery, profile, password, city matching, permissions and CSV checks. The production build succeeded. The default test run skipped the MongoDB workflow. A separate connection attempt was refused. Full database and live end-to-end verification are pending.
 
 After installing dependencies, run the integration test on a dedicated **test-only Atlas cluster/user** with permission to create and drop the randomly named foodbridge_test_* database. Set MONGODB_TEST_URI in your terminal environment (not in source), then run npm test. The integration test validates account approval, role checks, invalid input, claiming, inspection, distribution, reward and funding balances, and the duplicate distribution guard. It is intentionally isolated from production data.
 
 See [test plan](docs/TESTING.md) for manual workflows.
+
+## Screenshots
+
+Edge captures of the React production build. The dashboard and donation list use sample API responses for layout testing.
+
+![Sign in](docs/screenshots/login.png)
+![Donor overview](docs/screenshots/donor.png)
+
+| Mobile NGO listings | Mobile donation form |
+| --- | --- |
+| ![NGO listings](docs/screenshots/list.png) | ![New donation](docs/screenshots/form.png) |
 
 ## Short demonstration
 
