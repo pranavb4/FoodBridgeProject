@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
-import { User } from '../models/index.js';
+import { Donation, User } from '../models/index.js';
 import { cleanText, requireValue } from '../domain/policy.js';
 import { authenticate, publicUser, tokenFor } from '../middleware/auth.js';
 const router = Router();
@@ -31,6 +31,17 @@ router.patch('/me', authenticate, async (req, res) => {
   const city = cleanText(req.body.city, 'City', 80);
   const changes = { name, city };
   if (name !== req.user.name && ['donor', 'ngo'].includes(req.user.role)) {
+    const now = new Date();
+    const active = await Donation.exists({
+      [req.user.role]: req.user._id,
+      deadline: { $gt: now },
+      $or: [
+        { status: 'Collected' },
+        { status: { $in: ['Available', 'Requested', 'Accepted'] },
+          $or: [{ pickupDeadline: null }, { pickupDeadline: { $gt: now } }] }
+      ]
+    });
+    requireValue(!active, 'Finish active donations before changing your name.', 409);
     changes.verified = false;
   }
   const user = await User.findOneAndUpdate(

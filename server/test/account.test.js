@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import bcrypt from 'bcryptjs';
-import { User } from '../src/models/index.js';
+import { Donation, User } from '../src/models/index.js';
 import { createApp } from '../src/app.js';
 import { tokenFor } from '../src/middleware/auth.js';
 
@@ -28,6 +28,13 @@ test('account changes protect roles and invalidate existing sessions', async t =
       headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' }
     });
   assert.equal((await request('me', { name:'', city:'Mumbai' })).status, 400);
+  let active = true;
+  t.mock.method(Donation, 'exists', async filter => {
+    assert.equal(filter.ngo, user._id);
+    return active;
+  });
+  assert.equal((await request('me', { name:'Second', city:'Panvel' })).status, 409);
+  active = false;
   const result = await (await request('me', { name:'Second', city:' Panvel ', role:'admin', verified:true })).json();
   assert.equal(result.user.role, 'ngo');
   assert.equal(result.user.verified, false);
