@@ -1,6 +1,38 @@
 # FoodBridge
 
-FoodBridge is a MERN-stack prototype for incentive-based redistribution of unused surplus food. It connects verified food donors with NGO partners and sponsors, records physical inspection and distribution, and allocates **simulated** sponsor-funded incentives after verified distribution. It does not buy or certify food, and no real payments take place.
+**[Open FoodBridge](https://foodbridge-n2bb.onrender.com/)** · [Screenshots](#screenshots) · [Local setup](#setup) · [Demo walkthrough](docs/DEMO.md) · [CI results](https://github.com/pranavb4/FoodBridgeProject/actions/runs/50647680429)
+
+FoodBridge helps restaurants and households share unserved surplus food with nearby NGOs. Donors post available portions and pickup deadlines. NGOs inspect the food, verify the handover with a one-time code and record how many servings they distributed.
+
+Sponsors fund **simulated rewards** for verified donations. FoodBridge is a MERN prototype. It does not process real payments or certify food safety.
+
+**Trying the live app?** Create an account to get started. Donors and NGOs need admin approval before they can participate. The sample logins in [Setup](#setup) work only in a locally seeded development environment.
+
+## Screenshots
+
+The screenshots show the production build with sample data for signed-in views.
+
+### Donor dashboard
+
+![Donor overview with lifetime totals, OTP-verified pickups, weekly servings and recent donations](docs/screenshots/donor.png)
+
+### Sign-in and registration
+
+| Sign in | Create an account |
+| --- | --- |
+| ![FoodBridge sign-in page](docs/screenshots/login.png) | ![Registration form with account type and city](docs/screenshots/signup.png) |
+
+### Mobile workflow
+
+| NGO overview | Find a donation | Post a donation |
+| --- | --- | --- |
+| ![NGO impact dashboard](docs/screenshots/mobile.png) | ![NGO listings with city and deadline filters](docs/screenshots/list.png) | ![Donor form with portions and pickup times](docs/screenshots/form.png) |
+
+## Short demonstration
+
+A donor offers 12 servings of rice. An NGO requests the batch, completes the inspection and enters the donor’s pickup code. If the NGO distributes 11 servings, the dashboard counts **11 servings**. With sufficient funding and allowance, the donor earns **₹110 in simulated credit**.
+
+Follow the [four-role walkthrough](docs/DEMO.md) to reproduce the example locally.
 
 ## Problem and features
 
@@ -84,7 +116,7 @@ stateDiagram-v2
     Available --> Cancelled
     Requested --> Cancelled
     Accepted --> Cancelled
-    Accepted --> Collected: Inspection
+    Accepted --> Collected: Inspection and pickup code
     Accepted --> Rejected
     Collected --> Rejected
     Collected --> Distributed: Final check
@@ -130,7 +162,7 @@ Prerequisites: Node.js 22+, npm, and a MongoDB Atlas cluster (or a MongoDB repli
 
    ```powershell
    npm ci
-   Copy-Item server/.env.example server/.env
+   if (!(Test-Path server/.env)) { Copy-Item server/.env.example server/.env }
    ```
 
 3. Configure **server/.env** privately:
@@ -172,7 +204,7 @@ npm start
 
 The Express server serves the built React assets from client/dist, making a single web service deployment possible. View http://localhost:5000 after building.
 
-Use the [deployment checklist](docs/DEPLOYMENT.md) after CI passes. The Render blueprint runs one free Node service with a generated JWT secret, a MongoDB URI supplied privately, and same-origin browser requests. Configure CLIENT_ORIGIN only for a separate frontend.
+Use the [deployment checklist](docs/DEPLOYMENT.md) after CI passes. The Render blueprint runs one free Node service with a private JWT secret, a MongoDB URI supplied privately, and same-origin browser requests. Configure CLIENT_ORIGIN only for a separate frontend.
 
 References: [Render Node/Express deployment](https://render.com/docs/deploy-node-express-app), [MongoDB Atlas connection](https://www.mongodb.com/docs/atlas/connect-to-database-deployment/).
 
@@ -214,26 +246,13 @@ Authorization header: Bearer <JWT>. Errors use a consistent JSON message (400 in
 npm test
 ```
 
-66 automated tests passed, including dashboard recovery, profile, password, city matching, permissions and CSV checks. The production build succeeded. The default test run skipped the MongoDB workflow. A separate connection attempt was refused. Full database and live end-to-end verification are pending.
+[GitHub Actions run](https://github.com/pranavb4/FoodBridgeProject/actions/runs/50647680429) passed **67 of 67 tests** on commit [d273cca](https://github.com/pranavb4/FoodBridgeProject/commit/d273cca2208cbe99210b55092d28dab1fc097fc9). The run built the React app, tested all four roles against an isolated MongoDB replica set and reported zero production dependency vulnerabilities.
+
+The [live health endpoint](https://foodbridge-n2bb.onrender.com/api/health) returned `{"status":"ok"}`. The sign-in page loaded and the account and admin endpoints rejected signed-out requests. The full donation workflow was exercised in CI. A complete signed-in production walkthrough remains unverified.
 
 After installing dependencies, run the integration test on a dedicated **test-only Atlas cluster/user** with permission to create and drop the randomly named foodbridge_test_* database. Set MONGODB_TEST_URI in your terminal environment (not in source), then run npm test. The integration test validates account approval, role checks, invalid input, claiming, inspection, distribution, reward and funding balances, and the duplicate distribution guard. It is intentionally isolated from production data.
 
 See [test plan](docs/TESTING.md) for manual workflows.
-
-## Screenshots
-
-Edge captures of the React production build. The dashboard and donation list use sample API responses for layout testing.
-
-![Sign in](docs/screenshots/login.png)
-![Donor overview](docs/screenshots/donor.png)
-
-| Mobile NGO listings | Mobile donation form |
-| --- | --- |
-| ![NGO listings](docs/screenshots/list.png) | ![New donation](docs/screenshots/form.png) |
-
-## Short demonstration
-
-See [demo walkthrough](docs/DEMO.md). Actual screenshots or video should be recorded once the running application has been verified; they are not yet available.
 
 ## AI development experience
 
@@ -244,7 +263,13 @@ ChatGPT/Codex was used during this implementation for:
 4. Designing policy tests and a MongoDB workflow integration test.
 5. Preparing setup, deployment and Git milestone documentation.
 
-I used Code0 in VS Code to review stale approval handling, city filtering and deadline test coverage. See the [AI development log](docs/AI_DEVELOPMENT.md) for the feedback, decisions and checks.
+I used **Code0 in VS Code** for three design reviews within one chat. I checked its suggestions against the implementation and tests.
+
+1. Prevent stale approvals when another NGO replaces a withdrawn request.
+2. Match whole city names so Panvel and New Panvel stay distinct.
+3. Identify edge cases for missing values, whitespace and exact pickup deadlines.
+
+See the [AI development log](docs/AI_DEVELOPMENT.md) for the feedback, decisions and checks.
 
 ## Known limitations
 
@@ -255,8 +280,6 @@ I used Code0 in VS Code to review stale approval handling, city filtering and de
 - Expiry is enforced during list/action requests and on conditional updates, not by a background scheduler. Older listings without a separate pickup deadline fall back to their consumption deadline until edited; new or edited listings must provide a strictly earlier pickup cutoff.
 - Duplicate matching is a heuristic. Legitimate batches may coincide, and changed names or preparation times can evade matching. Each reward uses a single campaign.
 - Admin approval is manual; external registration verification, maps, email reminders, pagination beyond 500 records and advanced reporting are future work.
-- Initial package installation and application startup succeeded on the local machine. The production build passed; full database integration and manual browser QA remain pending.
-- Public hosting and GitHub publication remain pending those checks.
 
 ## Safety references
 
