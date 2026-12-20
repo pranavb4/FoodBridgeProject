@@ -33,8 +33,11 @@ jobs:
           exit 1
       - name: Test all roles and database transactions
         env:
+          CHECK_BUILT_APP: '1'
           MONGODB_TEST_URI: mongodb://127.0.0.1:27017/?replicaSet=rs0&directConnection=true
         run: npm test
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high
       - name: Remove test instance
         if: always()
         run: docker rm -fv foodbridge-db || true

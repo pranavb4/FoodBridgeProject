@@ -26,6 +26,10 @@ test('MongoDB-backed end-to-end API workflow', { skip: !process.env.MONGODB_TEST
   }
   await Promise.all([User.init(), Donation.init(), Sponsorship.init(), Reward.init()]);
   assert.equal((await request('/health')).status, 200);
+  if (process.env.CHECK_BUILT_APP === '1') {
+    const { checkDeployment } = await import('../scripts/check-deployment.js');
+    await checkDeployment(base.replace(/\/api$/, ''));
+  }
   const pass='Testing123!';
   await User.create({name:'Admin',email:'admin@test.example',passwordHash:await bcrypt.hash(pass,4),role:'admin',city:'Panvel',verified:true});
   const login=async email=>(await request('/auth/login','POST',{email,password:pass})).data.token;

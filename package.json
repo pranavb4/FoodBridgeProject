@@ -8,6 +8,7 @@
     "build": "npm run build -w client",
     "start": "npm run start -w server",
     "seed": "npm run seed -w server",
+    "check:deployment": "node server/scripts/check-deployment.js",
     "test": "npm test -w server"
   },
   "devDependencies": {"concurrently": "^9.1.2"},
