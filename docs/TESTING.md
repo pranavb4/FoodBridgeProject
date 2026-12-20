@@ -2,7 +2,7 @@
 
 ## Unit tests (executed)
 
-14 policy tests, 5 donation discovery tests, 7 notification tests, 9 reward tests, 5 photo tests and 6 Express API tests with stubbed database models passed. One MongoDB integration test was skipped. The React production build succeeded after the installed dependencies were made available. No claim is made of full browser or live API/database testing.
+14 policy tests, 5 donation discovery tests, 7 notification tests, 9 reward tests, 5 photo tests, 5 pickup verification tests and 6 Express API tests with stubbed database models passed. One MongoDB integration test was skipped. The React production build succeeded after the installed dependencies were made available. No claim is made of full browser or live API/database testing.
 
 ## Integration test (pending)
 
@@ -27,6 +27,10 @@ Run npm install, npm test, then configure MONGODB_TEST_URI with a dedicated test
 | NGO submits inspection image | Assigned NGO and admin can view evidence, donor and sponsor cannot |
 | Invalid or oversized photo | Visible validation error, user can select another photo |
 | Live Cloudinary configuration | Test with a sample image and confirm authenticated upload and retrieval before launch |
+| Accept, show code and collect | Only owning donor sees code. Assigned NGO needs a valid code plus complete inspection. |
+| Five incorrect codes, then replacement | Old code locked. Donor can replace it before pickup cutoff. |
+| Replay after collection | HTTP 409 and no second pickup |
+| Reject at inspection | No pickup code required |
 | Duplicate registration | 409 error; readable message |
 | Bad password | 401; readable message |
 | Donor before admin approval | Server refuses listing (403) |

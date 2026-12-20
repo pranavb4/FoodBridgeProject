@@ -25,6 +25,14 @@ The simulated allowance defaults to INR 500 per donor per calendar day in India.
 
 When a donor has already distributed food with the same normalized name and preparation minute, the next distribution completes with its reward pending. Admins compare the two records under Review rewards and enter a reason. Approval uses the allowance on the decision date. If no credit is possible, approval leaves the item pending. Denial closes it without a payment. Only admins can see decision reasons. The queue shows the oldest 50 pending records.
 
+### Pickup verification
+
+When the donor accepts a request, FoodBridge issues a six-digit code for that donation and NGO. The donor opens Show pickup code and shares it in person at handover. The assigned NGO completes the inspection, enters the code and selects Verify code & collect. Rejection remains possible without a code.
+
+The code expires after 15 minutes or at the pickup cutoff, whichever comes first. Five wrong six-digit guesses lock it. The donor can generate a replacement before the cutoff, including for older accepted listings. The server derives the code from a random per-acceptance value and the server secret. A conditional database write consumes it and records pickupVerifiedAt. Never include real pickup codes in screenshots.
+
+Only verified pickups qualify for new simulated rewards. Food already collected before this update can still be marked distributed without new credits. A shared code cannot independently establish physical presence or food quality.
+
 ### Food and inspection photos
 
 Donors may attach one optional food photo when creating a listing. Verified NGOs may add one inspection photo on collection or rejection. Open a donation card to view the photos. Admins can view both. The donor and eligible verified NGOs can view the food photo. Inspection evidence is restricted to admins and the assigned verified NGO. Sponsors have no photo access. Photos cannot establish safety or replace inspection.
@@ -170,6 +178,7 @@ References: [Render Node/Express deployment](https://render.com/docs/deploy-node
 | GET | /api/donations | Role-scoped list |
 | POST | /api/donations | New donor listing |
 | PATCH | /api/donations/:id | Edit available donor listing |
+| POST | /api/donations/:id/pickup-code | Verified owning donor sends {} to reveal or {"renew":true} to replace |
 | POST | /api/donations/:id/action | request, withdraw, accept, decline, cancel, collect, reject, distribute |
 | GET | /api/notifications | Latest 50 delivered alerts for the signed-in donor or NGO |
 | PATCH | /api/notifications/read | Mark selected own notifications read with a JSON array named ids |
@@ -191,7 +200,7 @@ Authorization header: Bearer <JWT>. Errors use a consistent JSON message (400 in
 npm test
 ```
 
-All 14 policy tests, 5 donation discovery tests, 7 notification tests, 9 reward tests, 5 photo tests and 6 withdrawal API tests with stubbed database models passed and the Vite production build succeeded using the installed dependencies. The database integration test was skipped because MONGODB_TEST_URI was not configured. Manual browser workflow and full database integration testing are still pending.
+All 14 policy tests, 5 donation discovery tests, 7 notification tests, 9 reward tests, 5 photo tests, 5 pickup verification tests and 6 withdrawal API tests with stubbed database models passed and the Vite production build succeeded using the installed dependencies. The database integration test was skipped because MONGODB_TEST_URI was not configured. Manual browser workflow and full database integration testing are still pending.
 
 After installing dependencies, run the integration test on a dedicated **test-only Atlas cluster/user** with permission to create and drop the randomly named foodbridge_test_* database. Set MONGODB_TEST_URI in your terminal environment (not in source), then run npm test. The integration test validates account approval, role checks, invalid input, claiming, inspection, distribution, reward and funding balances, and the duplicate distribution guard. It is intentionally isolated from production data.
 

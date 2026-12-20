@@ -1,0 +1,6 @@
+.pickup-code { margin: 12px 0; background: #eef6ed; border-radius: 10px; padding: 13px; }
+.pickup-code strong { display: block; font: 700 26px/1.6 monospace; letter-spacing: .16em; color: var(--dark); }
+.pickup-code p { font-size: 13px; color: #364f40; }
+.pickup-code button { margin: 6px 12px 4px 0; font-size: 13px; }
+.pickup-code [role=alert] { color: #963727; }
+.field .pickup-entry { letter-spacing: .24em; font: 600 20px monospace; }

@@ -13,8 +13,13 @@ export function ActionForm({ modal, submit, close }) {
     {['reject','cancel'].includes(action)&&<Field label="Reason"><textarea required maxLength="200" value={f.reason} onChange={e=>change('reason',e.target.value)}/></Field>}
     {action === 'withdraw' && <p>Withdraw your request for <strong>{donation.name}</strong>? Other NGOs will be able to request it immediately.</p>}
     {['request','accept','decline'].includes(action)&&<p>{action==='request'?'Request this donation for your organisation?':action==='accept'?'Accept this NGO request and share your pickup address?':'Decline this request and make the listing available again?'}</p>}
+    {action === 'collect' && <Field label="Pickup code" hint="Ask the donor for the six-digit code at handover. Five incorrect attempts lock this code.">
+      <input className="pickup-entry" type="text" inputMode="numeric" autoComplete="off"
+        required maxLength={6} pattern="[0-9]{6}" placeholder="000000" value={f.code ?? ''}
+        onChange={e => change('code', e.target.value.replace(/[^0-9]/g, ''))}/>
+    </Field>}
     {['collect','reject'].includes(action) && <PhotoPicker label="Inspection evidence" value={f.photo}
       onBusy={setProcessing} onChange={photo => change('photo', photo)}/>}
-    <div className="modal-actions"><button type="button" className="secondary" onClick={close}>Back</button><button className="primary" disabled={processing}>{action==='collect'?'Pass inspection & collect':action==='distribute'?'Confirm distribution':action==='withdraw'?'Withdraw request':'Confirm '+action}</button></div>
+    <div className="modal-actions"><button type="button" className="secondary" onClick={close}>Back</button><button className="primary" disabled={processing}>{action==='collect'?'Verify code & collect':action==='distribute'?'Confirm distribution':action==='withdraw'?'Withdraw request':'Confirm '+action}</button></div>
   </form>;
 }
