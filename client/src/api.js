@@ -1,12 +1,17 @@
 const BASE = import.meta.env.VITE_API_URL || '';
 export async function api(path, { method = 'GET', body, token } = {}) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), method === "GET" ? 15000 : 60000);
   let response;
   try {
     response = await fetch(BASE + '/api' + path, {
-      method, headers: { ...(body ? { 'Content-Type': 'application/json' } : {}), ...(token ? { Authorization: 'Bearer ' + token } : {}) },
+      method, signal: controller.signal, headers: { ...(body ? { 'Content-Type': 'application/json' } : {}), ...(token ? { Authorization: 'Bearer ' + token } : {}) },
       ...(body ? { body: JSON.stringify(body) } : {})
     });
-  } catch { throw new Error('Cannot reach FoodBridge. Check the server and your connection.'); }
+  } catch {
+    throw new Error(method === 'GET' ? 'Cannot reach FoodBridge. Check your connection.' :
+      'No confirmation received. Refresh and check before submitting again.');
+  } finally { clearTimeout(timer); }
   const data = await response.json().catch(() => ({}));
   if (!response.ok) { const error = new Error(data.message || 'Request failed. Try again.'); error.status = response.status; throw error; }
   return data;

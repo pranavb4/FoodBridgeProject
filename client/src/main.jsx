@@ -7,7 +7,26 @@ import { api } from './api';
 import './styles.css';
 function App(){
   const [session,setSession]=useState(null),[checking,setChecking]=useState(true);
-  useEffect(()=>{const token=sessionStorage.getItem('foodbridge-token');if(!token){setChecking(false);return;}api('/auth/me',{token}).then(({user})=>setSession({token,user})).catch(()=>sessionStorage.removeItem('foodbridge-token')).finally(()=>setChecking(false));},[]);
+  const [error, setError] = useState('');
+  async function restore() {
+    const token = sessionStorage.getItem('foodbridge-token');
+    setChecking(true);
+    setError('');
+    try {
+      if (token) {
+        const { user } = await api('/auth/me', { token });
+        setSession({ token, user });
+      }
+    } catch (err) {
+      if (err.status === 401) logout();
+      else setError(err.message);
+    } finally { setChecking(false); }
+  }
+  useEffect(() => { restore(); }, []);
+  if (error) return <main className="startup"><Brand/><p role="alert">{error}</p>
+    <button className="primary" onClick={restore}>Retry connection</button>
+    <button className="link" onClick={() => { logout(); setError(''); }}>Sign out</button>
+  </main>;
   function onAuth(s){sessionStorage.setItem('foodbridge-token',s.token);setSession(s)}
   function logout(){sessionStorage.removeItem('foodbridge-token');setSession(null)}
   return checking?<div className="startup"><Brand/><p>Loading FoodBridge…</p></div>:session?<Dashboard key={session.user.id} session={session} onSession={onAuth} onLogout={logout}/>:<Auth onAuth={onAuth}/>;
