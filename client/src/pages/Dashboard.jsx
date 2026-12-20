@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { LayoutDashboard, Utensils, HandHeart, Wallet, ShieldCheck, LogOut, Plus, ArrowRight, CheckCircle2, Menu, X, Banknote, RefreshCw } from 'lucide-react';
+import { Profile } from "./Profile";
+import { UserRound, LayoutDashboard, Utensils, HandHeart, Wallet, ShieldCheck, LogOut, Plus, ArrowRight, CheckCircle2, Menu, X, Banknote, RefreshCw } from 'lucide-react';
 import { Brand, Status, Empty, Notice, roles } from '../components/ui';
 import { DonationForm } from '../components/DonationForm';
 import { ActionForm } from '../components/ActionForm';
@@ -12,7 +13,7 @@ import { NotificationBell } from '../components/NotificationBell';
 import { Impact } from '../components/Impact';
 import { DonationFilters } from '../components/DonationFilters';
 
-export function Dashboard({session,onLogout}) {
+export function Dashboard({session,onLogout,onSession}) {
   const {token,user}=session;
   const [page,setPage]=useState('Overview'), [data,setData]=useState({donations:[],stats:{},sponsorships:[],rewards:[],users:[]}), [error,setError]=useState(''),[success,setSuccess]=useState(''),[busy,setBusy]=useState(false),[modal,setModal]=useState(null),[modalError,setModalError]=useState(''),[mobile,setMobile]=useState(false);
   const call=(path,options={})=>api(path,{...options,token});
@@ -28,7 +29,8 @@ export function Dashboard({session,onLogout}) {
   function open(m){setModal(m);setModalError('');setSuccess('')}
   function close(){if(!busy){setModal(null);setModalError('')}}
   async function commit(path,options,message){setBusy(true);setModalError('');try{await call(path,options);setModal(null);setSuccess(message);await load()}catch(e){if(e.status===401)onLogout();else if(modal)setModalError(e.message);else setError(e.message)}finally{setBusy(false)}}
-  const title={Overview:'Your impact at a glance',Donations:user.role==='ngo'?'Available food & requests':'Food donations',Rewards:'Reward history',Sponsorships:'Sponsorship campaigns','Review rewards':'Review rewards',Verification:'Account verification'}[page];
+  nav.push(['Profile', UserRound]);
+  const title={Profile:'Account settings',Overview:'Your impact at a glance',Donations:user.role==='ngo'?'Available food & requests':'Food donations',Rewards:'Reward history',Sponsorships:'Sponsorship campaigns','Review rewards':'Review rewards',Verification:'Account verification'}[page];
   const stats=data.stats;
   const cards=[['Donations',stats.count??0,Utensils],['Distributed',stats.completed??0,CheckCircle2],['Servings shared',stats.servings??0,HandHeart],user.role==='sponsor'?['Your available funds',money(stats.remaining),Wallet]:[user.role==='donor'?'Rewards earned':'Donor rewards',money(stats.rewards),Banknote]];
   const defaults = { query: '', city: '', status: 'All statuses', order: user.role === 'ngo' ? 'pickup' : 'newest' };
@@ -50,9 +52,11 @@ export function Dashboard({session,onLogout}) {
     {['donor', 'ngo'].includes(user.role) && <NotificationBell token={token} onLogout={onLogout}
       refreshKey={data.donations} onVisit={visitDonation}/>}
     <button className="icon-button" aria-label="Refresh" onClick={load} disabled={busy}><RefreshCw size={18}/></button><span className="role-chip">{roles[user.role]}</span></div></header>
-  <main className="content"><div className="page-heading"><div><p className="eyebrow">{page==='Overview'?'Welcome, '+user.name.split(' ')[0]:'FoodBridge'}</p><h1>{title}</h1><p>{page==='Overview'?(user.role==='sponsor'?'Platform totals and your available demo funds.':user.role==='admin'?'Platform totals across all accounts. Rewards are simulated.':'Your lifetime totals. Rewards are simulated.'):page==='Donations'?'Track food from availability to distribution.':page==='Sponsorships'?'Manage simulated funding and track the impact of verified donations.':page==='Review rewards'?'Review possible duplicate batches before releasing simulated credits.':page==='Verification'?'Review donor and NGO registration details.':'Incentives recorded after verified distribution.'}</p></div>{user.role==='donor'&&user.verified&&['Overview','Donations'].includes(page)&&<button className="primary" onClick={()=>open({type:'donation'})}><Plus size={19}/> New donation</button>}{user.role==='sponsor'&&['Overview','Sponsorships'].includes(page)&&<button className="primary" onClick={()=>open({type:'sponsor'})}><Plus size={19}/> Sponsor meals</button>}</div>
+  <main className="content"><div className="page-heading"><div><p className="eyebrow">{page==='Overview'?'Welcome, '+user.name.split(' ')[0]:'FoodBridge'}</p><h1>{title}</h1><p>{page==='Overview'?(user.role==='sponsor'?'Platform totals and your available demo funds.':user.role==='admin'?'Platform totals across all accounts. Rewards are simulated.':'Your lifetime totals. Rewards are simulated.'):page==='Donations'?'Track food from availability to distribution.':page==='Sponsorships'?'Manage simulated funding and track the impact of verified donations.':page==='Review rewards'?'Review possible duplicate batches before releasing simulated credits.':page==='Verification'?'Review donor and NGO registration details.':page==='Profile'?'Manage your details and password.':'Incentives recorded after verified distribution.'}</p></div>{user.role==='donor'&&user.verified&&['Overview','Donations'].includes(page)&&<button className="primary" onClick={()=>open({type:'donation'})}><Plus size={19}/> New donation</button>}{user.role==='sponsor'&&['Overview','Sponsorships'].includes(page)&&<button className="primary" onClick={()=>open({type:'sponsor'})}><Plus size={19}/> Sponsor meals</button>}</div>
   {!user.verified&&<Notice>Account awaiting verification. Ask an administrator to review your registration, then sign out and back in.</Notice>}{error&&<Notice type="error">{error}</Notice>}{success&&<Notice type="success">{success}</Notice>}{busy&&!modal&&<div className="loading">Loading…</div>}
   {page==='Overview'&&<><div className="stat-grid">{cards.map(([label,value,Icon])=><div className="stat" key={label}><div className="stat-icon"><Icon size={21}/></div><span>{label}</span><strong>{value}</strong></div>)}</div><Impact stats={stats} role={user.role}/><div className="section-heading"><h2>Recent donations</h2><button className="link" onClick={()=>setPage('Donations')}>View all <ArrowRight size={15}/></button></div>{renderDonations(data.donations.slice(0,3))}</>}
+  {page==='Profile' && <Profile user={user} call={call} onLogout={onLogout}
+    save={result => { onSession({ token, ...result }); setSuccess(''); }}/>}
   {page==='Donations'&&selectedId&&<>
     <div className="section-heading"><button className="link" onClick={() => setSelectedId(null)}>View all donations</button></div>
     {!busy && !error && (filtered.length ? renderDonations(filtered) :

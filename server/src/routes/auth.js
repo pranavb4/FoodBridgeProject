@@ -25,4 +25,38 @@ router.post('/login', async (req, res) => {
   res.json({ user: publicUser(user), token: tokenFor(user) });
 });
 router.get('/me', authenticate, (req, res) => res.json({ user: publicUser(req.user) }));
+
+router.patch('/me', authenticate, async (req, res) => {
+  const name = cleanText(req.body.name, 'Name', 100);
+  const city = cleanText(req.body.city, 'City', 80);
+  const changes = { name, city };
+  if (name !== req.user.name && ['donor', 'ngo'].includes(req.user.role)) {
+    changes.verified = false;
+  }
+  const user = await User.findOneAndUpdate(
+    { _id: req.user._id, name: req.user.name, city: req.user.city },
+    { $set: changes }, { new: true, runValidators: true }
+  );
+  requireValue(user, 'Profile has changed. Refresh and try again.', 409);
+  res.json({ user: publicUser(user) });
+});
+
+router.patch('/password', authenticate, async (req, res) => {
+  const { currentPassword, newPassword } = req.body;
+  requireValue(typeof currentPassword === 'string' && Buffer.byteLength(currentPassword) <= 72,
+    'Enter your current password.');
+  requireValue(typeof newPassword === 'string' && newPassword.length >= 8 && Buffer.byteLength(newPassword) <= 72,
+    'Use at least 8 characters and at most 72 bytes.');
+  requireValue(newPassword !== currentPassword, 'Choose a different password.');
+  const account = await User.findById(req.user._id).select('+passwordHash');
+  requireValue(account && await bcrypt.compare(currentPassword, account.passwordHash),
+    'Current password is incorrect.', 403);
+  const user = await User.findOneAndUpdate(
+    { _id: account._id, passwordHash: account.passwordHash },
+    { $set: { passwordHash: await bcrypt.hash(newPassword, 12) }, $inc: { sessionVersion: 1 } },
+    { new: true }
+  );
+  requireValue(user, 'Password already changed. Sign in again.', 409);
+  res.json({ user: publicUser(user), token: tokenFor(user) });
+});
 export default router;
