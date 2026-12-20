@@ -10,3 +10,8 @@
   .discovery .search { flex: 0 0 auto; }
   .discovery > select { width: 100%; }
 }
+
+.sidebar { overflow-y: auto; }
+.report-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.panel .section-heading { flex-wrap: wrap; gap: 12px; }
+.panel .form-grid { margin-top: 15px; }

@@ -45,13 +45,50 @@ router.get('/rewards', allow('donor','admin'), async (req,res) => {
   const rewards = await Reward.find(req.user.role === 'donor' ? { donor: req.user._id } : {}).populate('donation', 'name distribution').sort({ createdAt: -1 }).limit(500);
   res.json({ rewards });
 });
+router.get('/admin/activity', allow('admin'), async (req, res) => {
+  const [events, accounts, donations] = await Promise.all([
+    Donation.aggregate([
+      { $unwind: '$history' },
+      { $project: {
+        subject: '$name', at: '$history.at', actor: '$history.by',
+        action: '$history.status', detail: '$history.note', eventId: '$history._id'
+      } },
+      { $sort: { at: -1, eventId: -1 } }, { $limit: 500 }
+    ]),
+    User.aggregate([
+      { $unwind: '$verificationLog' },
+      { $project: {
+        subject: '$verificationLog.name', at: '$verificationLog.at', actor: '$verificationLog.by',
+        action: '$verificationLog.action', eventId: '$verificationLog._id'
+      } },
+      { $sort: { at: -1, eventId: -1 } }, { $limit: 500 }
+    ]),
+    Donation.find().select('name city status servings distribution.servings rewardPaise createdAt')
+      .sort({ createdAt: -1, _id: -1 }).limit(500).lean()
+  ]);
+  const activity = [...events, ...accounts].sort((a,b) => b.at - a.at).slice(0, 500);
+  const actors = await User.find({ _id: { $in: activity.map(row => row.actor).filter(Boolean) } })
+    .select('name').lean();
+  const names = new Map(actors.map(user => [String(user._id), user.name]));
+  for (const row of activity) {
+    row.actorName = row.actor ? names.get(String(row.actor)) ?? 'Unknown' : 'System';
+  }
+  res.set('Cache-Control', 'no-store').json({ activity, donations });
+});
+
 router.get('/admin/users', allow('admin'), async (req,res) => {
   res.json({ users: await User.find({ role: { $ne: 'admin' } }).sort({ createdAt: -1 }).limit(500) });
 });
 router.patch('/admin/users/:id/verify', allow('admin'), async (req,res) => {
   requireValue(typeof req.body.verified === 'boolean', 'Verification decision required.');
-  const user = await User.findOneAndUpdate({ _id: req.params.id, role: { $in: ['donor','ngo'] } }, { verified: req.body.verified }, { new: true });
-  requireValue(user, 'Account not found.', 404);
+  const name = cleanText(req.body.name, 'Reviewed name', 100);
+  const verified = req.body.verified;
+  const entry = { by: req.user._id, at: new Date(), action: verified ? 'Verified' : 'Revoked', name };
+  const user = await User.findOneAndUpdate(
+    { _id: req.params.id, name, verified: !verified, role: { $in: ['donor','ngo'] } },
+    { $set: { verified }, $push: { verificationLog: entry } }, { new: true }
+  );
+  requireValue(user, 'Account changed. Refresh and review the details again.', 409);
   res.json({ user });
 });
 export default router;

@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 const { Schema, model } = mongoose;
 const ref = (modelName, required = true) => ({ type: Schema.Types.ObjectId, ref: modelName, required });
 const userSchema = new Schema({
+  verificationLog: { type: [{ by: ref('User'), at: Date, action: String, name: String }], select: false },
   sessionVersion: { type: Number, default: 0 },
   rewardRevision: { type: Number, default: 0, select: false },
   name: { type: String, required: true, trim: true }, email: { type: String, required: true, unique: true, lowercase: true, trim: true },
