@@ -7,7 +7,7 @@
 5. Sign in as donor. Accept the request. Open Show pickup code and share the test code with the collecting NGO at handover.
 6. Sign in as NGO. Review the address; complete all physical checks using hypothetical test data only. Enter the six-digit code and select Verify code & collect.
 7. Confirm distribution of 11 servings, including a final check and distribution area. The status becomes Distributed.
-8. Sign in as donor. Reward history should show a simulated ₹110. Sponsor's remaining balance should be ₹890, and the transaction should appear under campaign history.
+8. Sign in as donor. On Overview, check that the verified pickup count increased by one and today gained 11 servings. Reward history should show a simulated ₹110. Sponsor's remaining balance should be ₹890, and the transaction should appear under campaign history.
 
 Capture these screenshots after the application runs: donor dashboard, NGO inspection form, sponsor campaign, admin verification, reward history. Do not use real food safety claims or sensitive personal data in demo captures.
 

@@ -25,6 +25,10 @@ The simulated allowance defaults to INR 500 per donor per calendar day in India.
 
 When a donor has already distributed food with the same normalized name and preparation minute, the next distribution completes with its reward pending. Admins compare the two records under Review rewards and enter a reason. Approval uses the allowance on the decision date. If no credit is possible, approval leaves the item pending. Denial closes it without a payment. Only admins can see decision reasons. The queue shows the oldest 50 pending records.
 
+### Impact dashboard
+
+Overview counts food rescued in servings confirmed by NGOs. The chart shows today and the previous six calendar days in IST, including zero days. Lifetime OTP pickups count completed handovers even if the food was later rejected. Only distributed batches contribute servings and recorded simulated rewards. Donors see their listings and NGOs see assigned donations. Admins and sponsors see platform activity. The sponsor balance is personal. Statistics cover all matching records, including those beyond the 500-listing view.
+
 ### Pickup verification
 
 When the donor accepts a request, FoodBridge issues a six-digit code for that donation and NGO. The donor opens Show pickup code and shares it in person at handover. The assigned NGO completes the inspection, enters the code and selects Verify code & collect. Rejection remains possible without a code.
@@ -200,7 +204,7 @@ Authorization header: Bearer <JWT>. Errors use a consistent JSON message (400 in
 npm test
 ```
 
-All 14 policy tests, 5 donation discovery tests, 7 notification tests, 9 reward tests, 5 photo tests, 5 pickup verification tests and 6 withdrawal API tests with stubbed database models passed and the Vite production build succeeded using the installed dependencies. The database integration test was skipped because MONGODB_TEST_URI was not configured. Manual browser workflow and full database integration testing are still pending.
+All 14 policy tests, 5 donation discovery tests, 7 notification tests, 9 reward tests, 5 photo tests, 5 pickup verification tests, 3 impact tests and 6 withdrawal API tests with stubbed database models passed and the Vite production build succeeded using the installed dependencies. The database integration test was skipped because MONGODB_TEST_URI was not configured. Manual browser workflow and full database integration testing are still pending.
 
 After installing dependencies, run the integration test on a dedicated **test-only Atlas cluster/user** with permission to create and drop the randomly named foodbridge_test_* database. Set MONGODB_TEST_URI in your terminal environment (not in source), then run npm test. The integration test validates account approval, role checks, invalid input, claiming, inspection, distribution, reward and funding balances, and the duplicate distribution guard. It is intentionally isolated from production data.
 
