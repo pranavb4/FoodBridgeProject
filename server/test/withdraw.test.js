@@ -65,3 +65,13 @@ test('a lost race or cutoff during the write returns a conflict', async t => {
   assert.equal(result.status, 409);
   assert.equal(result.calls.length, 1);
 });
+
+test('donor approval for a previous NGO cannot accept a replacement claim', async t => {
+  const result = await exercise(t, {
+    user: { _id: 'donor', role: 'donor' },
+    record: { ngo: 'ngo-b', requestAt: new Date(requestAt.getTime() + 1000) },
+    body: { action: 'accept', requestAt }
+  });
+  assert.equal(result.status, 409);
+  assert.equal(result.calls.length, 0);
+});

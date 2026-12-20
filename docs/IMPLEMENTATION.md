@@ -18,7 +18,7 @@
 | 25% implementation | MERN, REST APIs, four roles, MongoDB transactions |
 | 20% maintainability | Modular client/server, reusable policy and UI components |
 | 15% problem solving | Eligibility, expiry, inspection, atomic claiming, sponsor funding |
-| 15% AI usage | Actual log; Code0-specific tasks still pending |
+| 15% AI usage | Code0 design review and verification in docs/AI_DEVELOPMENT.md |
 | 10% testing | Executed policy tests, pending integration and browser QA |
 | 10% Git and documentation | Feature commits, README, demo and deployment guide; public push pending |
 | 5% independent understanding | Explain request lifecycle, auth, schemas, testing and limitations |

@@ -10,19 +10,14 @@
 | Create React role dashboards and forms | ChatGPT/Codex | Start frontend and manually test each role |
 | Design tests, Git milestones and deployment guide | ChatGPT/Codex | Verify test output, Git history and production build |
 
-The brief asks for Code0 specifically. Do not represent these tasks as Code0 tasks without doing them using Code0.
+## Code0 in VS Code
 
-## Suggested Code0 tasks for the next development phase
+I used CodeZero chat with OpenRouter for one design review covering three tasks. The prompt described the FoodBridge workflow and explicitly excluded file access, commands and direct edits.
 
-Complete 3–5 relevant tasks in Code0 and record the prompt, suggested changes, actual changes, and verification:
-- Review the donation action route for role permission bugs and race conditions.
-- Diagnose and fix errors encountered during npm installation or MongoDB integration.
-- Add API tests for expired donations and an insufficient sponsorship budget.
-- Evaluate accessibility/mobile layout and fix identified UI issues.
-- Review production deployment configuration and improve README accuracy.
+| Task | Recommendation | How I checked it |
+|---|---|---|
+| Review withdrawal and replacement claims | Make acceptance conditional on status, NGO and request timestamp. | Compared the Express update filter with the suggestion and added a regression test where NGO B replaces NGO A before approval. |
+| Review donation discovery | Match normalized city names exactly and show upcoming pickups first. | Checked Panvel versus New Panvel. The UI filters the latest 500 loaded records. Code0 recommended moving filters to MongoDB before pagination, which is deferred. |
+| Identify deadline and city edge cases | Test case, spacing, missing values, equal deadlines and the exact cutoff. | Compared the suggested boundaries to the discovery suite and ran the tests. |
 
-| Actual Code0 task | Prompt summary | Files touched | Verification result |
-|---|---|---|---|
-| _Pending_ | | | |
-| _Pending_ | | | |
-| _Pending_ | | | |
+Code0 provided design feedback after the initial implementation. The model did not inspect local files, edit the repository or run the tests.

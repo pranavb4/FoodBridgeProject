@@ -166,7 +166,7 @@ Authorization header: Bearer <JWT>. Errors use a consistent JSON message (400 in
 npm test
 ```
 
-All 14 policy tests, 5 donation discovery tests and 5 withdrawal API tests with stubbed database models passed and the Vite production build succeeded using the installed dependencies. The database integration test was skipped because MONGODB_TEST_URI was not configured. Manual browser workflow and full database integration testing are still pending.
+All 14 policy tests, 5 donation discovery tests and 6 withdrawal API tests with stubbed database models passed and the Vite production build succeeded using the installed dependencies. The database integration test was skipped because MONGODB_TEST_URI was not configured. Manual browser workflow and full database integration testing are still pending.
 
 After installing dependencies, run the integration test on a dedicated **test-only Atlas cluster/user** with permission to create and drop the randomly named foodbridge_test_* database. Set MONGODB_TEST_URI in your terminal environment (not in source), then run npm test. The integration test validates account approval, role checks, invalid input, claiming, inspection, distribution, reward and funding balances, and the duplicate distribution guard. It is intentionally isolated from production data.
 
@@ -185,7 +185,7 @@ ChatGPT/Codex was used during this implementation for:
 4. Designing policy tests and a MongoDB workflow integration test.
 5. Preparing setup, deployment and Git milestone documentation.
 
-The assignment specifically requires Code0. Code0 itself was not available in this development session; the above is an honest record of ChatGPT/Codex use, not a claim of Code0 usage. Complete and record actual Code0-assisted work before submission using [AI development log](docs/AI_DEVELOPMENT.md).
+I used Code0 in VS Code to review stale approval handling, city filtering and deadline test coverage. See the [AI development log](docs/AI_DEVELOPMENT.md) for the feedback, decisions and checks.
 
 ## Known limitations
 

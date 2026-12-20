@@ -2,7 +2,7 @@
 
 ## Unit tests (executed)
 
-14 policy tests, 5 donation discovery tests and 5 Express API tests with stubbed database models passed. One MongoDB integration test was skipped. The React production build succeeded after the installed dependencies were made available. No claim is made of full browser or live API/database testing.
+14 policy tests, 5 donation discovery tests and 6 Express API tests with stubbed database models passed. One MongoDB integration test was skipped. The React production build succeeded after the installed dependencies were made available. No claim is made of full browser or live API/database testing.
 
 ## Integration test (pending)
 
