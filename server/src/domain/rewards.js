@@ -18,3 +18,19 @@ export function dayWindow(now) {
 export function eligibleAmount(servings, credited, limit = dailyLimit()) {
   return Math.min(rewardFor(servings), Math.max(0, limit - credited));
 }
+
+export function batchWindow(preparedAt) {
+  const start = Math.floor(preparedAt.getTime() / 60000) * 60000;
+  return { $gte: new Date(start), $lt: new Date(start + 60000) };
+}
+
+export function sameFood(a, b) {
+  const normalize = value => value.normalize('NFKC').trim().toLowerCase().replace(/\s+/gu, ' ');
+  return normalize(a) === normalize(b);
+}
+
+export function reviewInput({ decision, reason }) {
+  if (!['Approved', 'Denied'].includes(decision) ||
+      typeof reason !== 'string' || !reason.trim() || reason.trim().length > 200) return null;
+  return { decision, reason: reason.trim() };
+}

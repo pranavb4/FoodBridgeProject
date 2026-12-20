@@ -2,7 +2,7 @@
 
 ## Unit tests (executed)
 
-14 policy tests, 5 donation discovery tests, 7 notification tests and 6 Express API tests with stubbed database models passed. One MongoDB integration test was skipped. The React production build succeeded after the installed dependencies were made available. No claim is made of full browser or live API/database testing.
+14 policy tests, 5 donation discovery tests, 7 notification tests, 9 reward tests and 6 Express API tests with stubbed database models passed. One MongoDB integration test was skipped. The React production build succeeded after the installed dependencies were made available. No claim is made of full browser or live API/database testing.
 
 ## Integration test (pending)
 
@@ -19,6 +19,10 @@ Run npm install, npm test, then configure MONGODB_TEST_URI with a dedicated test
 | Accept within 15 minutes of pickup | Both participants see a reminder until collection or cutoff |
 | Read an item and refresh | Its read state persists only for that account |
 | Distribute with funding | Donor receives one simulated credit alert with the correct amount |
+| Two matching food batches from the same donor | Second distribution succeeds with reward pending and no budget debit |
+| Deny a flagged reward with a reason | Donor sees the decision, admin sees the reason and no funds move |
+| Approve twice | Single ledger entry, second attempt returns 409 |
+| Concurrent payouts near daily limit | Combined new credits stay within the remaining allowance |
 | Duplicate registration | 409 error; readable message |
 | Bad password | 401; readable message |
 | Donor before admin approval | Server refuses listing (403) |

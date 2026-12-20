@@ -22,12 +22,18 @@ const donationSchema = new Schema({
     packaging: Boolean, appearance: Boolean, storage: Boolean, label: Boolean, transport: Boolean, temperature: Number, checkedAt: Date
   }, distribution: { servings: Number, area: String, temperature: Number, checkedAt: Date },
   reason: String, rewardPaise: { type: Number, default: 0 },
+  review: {
+    state: { type: String, enum: ['Pending', 'Approved', 'Denied'] },
+    match: ref('Donation', false), reason: String, by: ref('User', false), at: Date
+  },
   alerts: { type: [alertSchema], select: false },
   history: [{ status: String, by: ref('User', false), at: { type: Date, default: Date.now }, note: String }]
 }, { timestamps: true });
 donationSchema.index({ status: 1, deadline: 1 });
 donationSchema.index({ status: 1, pickupDeadline: 1 });
 donationSchema.index({ donor: 1, createdAt: -1 });
+donationSchema.index({ donor: 1, status: 1, preparedAt: 1 });
+donationSchema.index({ 'review.state': 1, 'distribution.checkedAt': 1 });
 donationSchema.index({ ngo: 1 });
 donationSchema.index({ 'alerts.recipient': 1 });
 const sponsorshipSchema = new Schema({

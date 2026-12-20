@@ -11,13 +11,19 @@ Restaurants and households may have surplus food, while NGOs need reliable donat
 | Donor | Register, post/edit eligible food, accept/decline an NGO request, cancel, review rewards |
 | NGO | Filter by pickup city and status, sort by earliest pickup or newest, request food, inspect and collect, reject, record distribution |
 | Sponsor | Create simulated sponsorship budgets, see remaining funds and reward records |
-| Admin | Review donor/NGO account details, approve/revoke access, view platform activity |
+| Admin | Review donor/NGO account details, approve/revoke access, review suspected duplicate rewards |
 
 - JWT authentication with bcrypt password hashing and server-side role permission checks.
 - Food information, quantities, preparation/packing timestamps, separate pickup and consumption deadlines, storage assurances, allergens and measured holding temperature.
 - Validated lifecycle, atomic claim and status updates, expiry detection, inspection and final distribution checks. Uncollected food expires at its pickup cutoff; collected food must be distributed before its consumption deadline.
 - Integer-paise reward ledger with one reward per donation. Simulated ₹10 per actual serving, capped at 30 servings per donation; eligible funding is allocated from the oldest single sponsorship with sufficient balance. No allocation if no campaign can cover the entire amount.
 - React dashboards, search and filtering, status history, and responsive layout.
+
+### Reward eligibility and duplicate review
+
+The simulated allowance defaults to INR 500 per donor per calendar day in India. The server accepts an optional whole-rupee DAILY_REWARD_RUPEES setting. Donors can check their remaining allowance under Rewards. With INR 350 already credited, a 30-serving donation earns at most INR 150. Unverified donors receive no credits. A donor-level write inside the MongoDB transaction serializes competing payouts.
+
+When a donor has already distributed food with the same normalized name and preparation minute, the next distribution completes with its reward pending. Admins compare the two records under Review rewards and enter a reason. Approval uses the allowance on the decision date. If no credit is possible, approval leaves the item pending. Denial closes it without a payment. Only admins can see decision reasons. The queue shows the oldest 50 pending records.
 
 ### Notifications
 
@@ -161,6 +167,8 @@ References: [Render Node/Express deployment](https://render.com/docs/deploy-node
 | GET | /api/stats | Dashboard summary |
 | GET/POST | /api/sponsorships | List/create demo campaigns |
 | GET | /api/rewards | Donor/admin reward records |
+| GET | /api/admin/reviews | List pending reward reviews |
+| PATCH | /api/admin/reviews/:id | Record Approved or Denied in decision with a required reason |
 | GET | /api/admin/users | Admin registration review |
 | PATCH | /api/admin/users/:id/verify | Admin status update |
 
@@ -174,7 +182,7 @@ Authorization header: Bearer <JWT>. Errors use a consistent JSON message (400 in
 npm test
 ```
 
-All 14 policy tests, 5 donation discovery tests, 7 notification tests and 6 withdrawal API tests with stubbed database models passed and the Vite production build succeeded using the installed dependencies. The database integration test was skipped because MONGODB_TEST_URI was not configured. Manual browser workflow and full database integration testing are still pending.
+All 14 policy tests, 5 donation discovery tests, 7 notification tests, 9 reward tests and 6 withdrawal API tests with stubbed database models passed and the Vite production build succeeded using the installed dependencies. The database integration test was skipped because MONGODB_TEST_URI was not configured. Manual browser workflow and full database integration testing are still pending.
 
 After installing dependencies, run the integration test on a dedicated **test-only Atlas cluster/user** with permission to create and drop the randomly named foodbridge_test_* database. Set MONGODB_TEST_URI in your terminal environment (not in source), then run npm test. The integration test validates account approval, role checks, invalid input, claiming, inspection, distribution, reward and funding balances, and the duplicate distribution guard. It is intentionally isolated from production data.
 
@@ -202,7 +210,7 @@ I used Code0 in VS Code to review stale approval handling, city filtering and de
 - Sponsors and rewards are simulated. No payment processing, withdrawals, actual funds, or financial eligibility commitments.
 - Donations are whole listings, not partial requests. A declined request is recorded as a status change; no separate competing-request database.
 - Expiry is enforced during list/action requests and on conditional updates, not by a background scheduler. Older listings without a separate pickup deadline fall back to their consumption deadline until edited; new or edited listings must provide a strictly earlier pickup cutoff.
-- MVP uses one campaign per reward and per-donation incentive cap, not a daily cap; no risk scoring or actual sponsor commitments.
+- Duplicate matching is a heuristic. Legitimate batches may coincide, and changed names or preparation times can evade matching. Each reward uses a single campaign.
 - Admin approval is manual; external registration verification, photo upload, maps, email reminders, pagination beyond 500 records and advanced reporting are future work.
 - Initial package installation and application startup succeeded on the local machine. The production build passed; full database integration and manual browser QA remain pending.
 - Public hosting and GitHub publication remain pending those checks.

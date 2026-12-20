@@ -86,6 +86,24 @@ test('MongoDB-backed end-to-end API workflow', { skip: !process.env.MONGODB_TEST
   assert.equal((await inbox(donor.token)).filter(item => item.title.includes('INR 110.00')).length, 1);
   assert.ok((await inbox(ngo.token)).some(item => item.title.includes('accepted')));
   assert.equal((await request('/admin/users','GET',undefined,donor.token)).status,403);
+  // A second distribution for the same batch must not immediately draw down funds.
+  const duplicate = await Donation.create({ ...payload, name: ' TEST   rice ', status: 'Collected',
+    donor: donor.user.id, ngo: ngo.user.id });
+  const sent = await request('/donations/'+duplicate._id+'/action','POST',{
+    action:'distribute',servings:10,area:'Panvel',temperature:66,finalCheck:true
+  },ngo.token);
+  assert.equal(sent.status,200);
+  assert.equal(sent.data.donation.rewardPaise,0);
+  assert.equal(await Reward.countDocuments({donation:duplicate._id}),0);
+  assert.equal((await request('/admin/reviews','GET',undefined,ngo.token)).status,403);
+  const queue = await request('/admin/reviews','GET',undefined,admin);
+  assert.equal(queue.data.reviews[0].review.match._id,donationId);
+  const approve = () => request('/admin/reviews/'+duplicate._id,'PATCH',
+    {decision:'Approved',reason:'Separate test batch'},admin);
+  assert.equal((await approve()).status,200);
+  assert.equal((await approve()).status,409);
+  assert.equal(await Reward.countDocuments({donation:duplicate._id}),1);
+  assert.equal((await Sponsorship.findOne({sponsor:sponsor.user.id})).remainingPaise,79000);
   const late = await request('/donations','POST',payload,donor.token);
   assert.equal(late.status,201);
   await Donation.updateOne({_id:late.data.donation._id},{$set:{pickupDeadline:new Date(Date.now()-1000)}});

@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import mongoose from 'mongoose';
+import { batchWindow, sameFood } from '../domain/rewards.js';
 import { credit, lockDonor } from '../services/rewards.js';
 import { Donation } from '../models/index.js';
 import { allow, authenticate, verified } from '../middleware/auth.js';
@@ -26,6 +27,10 @@ async function expire(now = new Date()) {
 function visible(d, user) {
   const data = d.toObject ? d.toObject() : d;
   delete data.alerts;
+  if (user.role !== 'admin') {
+    if (user.role === 'donor' && data.review?.state) data.review = { state: data.review.state };
+    else delete data.review;
+  }
   data.pickupDeadline ??= data.deadline;
   const donor = data.donor?._id ?? data.donor;
   const ngo = data.ngo?._id ?? data.ngo;
@@ -111,8 +116,20 @@ router.post('/:id/action', verified, async (req,res) => {
         requireValue(current.deadline > now, 'Donation expired.', 409);
         current.status = 'Distributed';
         current.distribution = { servings, area, temperature, checkedAt: now };
-        const outcome = await credit(current, account, session, now);
-        current.alerts.push(...alertsFor(action, current, now));
+        // Check prior distributions under the donor lock, including pre-feature records.
+        const prior = await Donation.find({
+          donor: current.donor, status: 'Distributed', preparedAt: batchWindow(current.preparedAt)
+        }).select('name').sort({ 'distribution.checkedAt': 1 }).session(session).lean();
+        const match = prior.find(item => sameFood(item.name, current.name));
+        let outcome;
+        if (match) {
+          current.review = { state: 'Pending', match: match._id };
+          outcome = 'Distribution recorded. Reward awaiting review.';
+          current.alerts.push({ recipient: current.donor, title: outcome, at: now });
+        } else {
+          outcome = await credit(current, account, session, now);
+          current.alerts.push(...alertsFor(action, current, now));
+        }
         current.history.push({ status: 'Distributed', by: req.user._id, note: outcome });
         await current.save({ session });
         completed = current;
