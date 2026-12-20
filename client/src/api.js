@@ -17,3 +17,19 @@ export function localInput(date) {
   const d = new Date(date);
   return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0,16);
 }
+
+export async function fetchPhoto(id, kind, token, signal) {
+  const response = await fetch(BASE + '/api/donations/' + id + '/photos/' + kind, {
+    headers: { Authorization: 'Bearer ' + token }, signal, cache: 'no-store'
+  });
+  if (!response.ok || !response.headers.get('content-type')?.startsWith('image/png')) {
+    throw new Error('Photo unavailable.');
+  }
+  const image = await response.blob();
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(image);
+  });
+}

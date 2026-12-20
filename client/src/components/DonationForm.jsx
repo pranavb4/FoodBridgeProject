@@ -1,11 +1,13 @@
+import { PhotoPicker } from './Photos';
 import React, { useState } from 'react';
 import { Field, Notice, Check } from './ui';
 import { localInput } from '../api';
 const blankDonation = () => ({ name: '', category: 'Vegetarian', holding: 'Hot', servings: '', preparedAt: localInput(Date.now() - 60000 * 10), pickupDeadline: localInput(Date.now() + 60000 * 30), deadline: localInput(Date.now() + 60000 * 60), temperature: '', city: '', address: '', allergens: '', unserved: false, cleanPackaging: false, storageConfirmed: false });
 export function DonationForm({ existing, city, submit, close }) {
   const [form,setForm] = useState(existing?{ ...existing,preparedAt:localInput(existing.preparedAt),pickupDeadline:localInput(existing.pickupDeadline ?? existing.deadline),deadline:localInput(existing.deadline),temperature:existing.temperature??'' }:{...blankDonation(),city});
+  const [processing, setProcessing] = useState(false);
   const change = (k,v) => setForm(f=>({...f,[k]:v}));
-  return <form className="form" onSubmit={e=>{e.preventDefault();submit({...form,preparedAt:new Date(form.preparedAt).toISOString(),pickupDeadline:new Date(form.pickupDeadline).toISOString(),deadline:new Date(form.deadline).toISOString()});}}>
+  return <form className="form" onSubmit={e=>{e.preventDefault();if(processing)return;submit({...form,preparedAt:new Date(form.preparedAt).toISOString(),pickupDeadline:new Date(form.pickupDeadline).toISOString(),deadline:new Date(form.deadline).toISOString()});}}>
     <div className="form-grid">
       <Field label="Food name"><input required maxLength="100" value={form.name} onChange={e=>change('name',e.target.value)} placeholder="e.g. Rice and dal"/></Field>
       <Field label="Servings"><input required type="number" min="1" max="1000" value={form.servings} onChange={e=>change('servings',e.target.value)}/></Field>
@@ -23,6 +25,8 @@ export function DonationForm({ existing, city, submit, close }) {
     <Check label="Unused food has not been served to customers." checked={form.unserved} onChange={v=>change('unserved',v)}/>
     <Check label="Food is in clean, covered, food-grade packaging." checked={form.cleanPackaging} onChange={v=>change('cleanPackaging',v)}/>
     <Check label="Safe handling and storage history is known and documented." checked={form.storageConfirmed} onChange={v=>change('storageConfirmed',v)}/>
-    <div className="modal-actions"><button type="button" className="secondary" onClick={close}>Cancel</button><button className="primary">{existing?'Save changes':'Publish donation'}</button></div>
+    {!existing && <PhotoPicker label="Food photo" value={form.photo}
+      onBusy={setProcessing} onChange={photo => change('photo', photo)}/>}
+    <div className="modal-actions"><button type="button" className="secondary" onClick={close}>Cancel</button><button className="primary" disabled={processing}>{existing?'Save changes':'Publish donation'}</button></div>
   </form>;
 }

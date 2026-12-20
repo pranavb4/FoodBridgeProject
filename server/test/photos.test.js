@@ -94,6 +94,27 @@ test('photo API returns PNG only to allowed accounts and excludes bytes from cre
   const response=await fetch(path,{headers});
   assert.equal(response.status,200);
   assert.deepEqual(Buffer.from(await response.arrayBuffer()),cleanPhoto(sample()));
+  const assigned = '000000000000000000000002';
+  const row = { _id:record._id, donor:id, ngo:assigned, status:'Accepted', holding:'Shelf-stable',
+    pickupDeadline:new Date(Date.now()+60000), deadline:new Date(Date.now()+120000) };
+  t.mock.method(Donation,'updateMany',async()=>({}));
+  Donation.findById.mock.mockImplementation(()=>row);
+  const update = t.mock.method(Donation,'findOneAndUpdate', async (filter,changes) => {
+    assert.equal(filter.ngo,assigned);
+    assert.deepEqual(changes.$set.inspectionImage.bytes,cleanPhoto(sample()));
+    return { ...row, ...changes.$set };
+  });
+  user.role='ngo';
+  user._id=assigned;
+  const inspected = await fetch(url+'/'+record._id+'/action',{method:'POST',headers,
+    body:JSON.stringify({action:'collect',photo:sample(),packaging:true,appearance:true,
+      storage:true,label:true,transport:true})});
+  assert.equal(inspected.status,200);
+  assert.equal(update.mock.callCount(),1);
+  const collected=(await inspected.json()).donation;
+  assert.equal(collected.inspectionImage,undefined);
+  assert.equal(collected.hasInspectionImage,true);
+  Donation.findById.mock.mockImplementation(()=>({select:async()=>record}));
   user.role='sponsor';
   assert.equal((await fetch(path,{headers})).status,404);
   assert.equal((await fetch(path)).status,401);

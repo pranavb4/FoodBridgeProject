@@ -25,6 +25,14 @@ The simulated allowance defaults to INR 500 per donor per calendar day in India.
 
 When a donor has already distributed food with the same normalized name and preparation minute, the next distribution completes with its reward pending. Admins compare the two records under Review rewards and enter a reason. Approval uses the allowance on the decision date. If no credit is possible, approval leaves the item pending. Denial closes it without a payment. Only admins can see decision reasons. The queue shows the oldest 50 pending records.
 
+### Food and inspection photos
+
+Donors may attach one optional food photo when creating a listing. Verified NGOs may add one inspection photo on collection or rejection. Open a donation card to view the photos. Admins can view both. The donor and eligible verified NGOs can view the food photo. Inspection evidence is restricted to admins and the assigned verified NGO. Sponsors have no photo access. Photos cannot establish safety or replace inspection.
+
+The browser accepts JPEG, PNG and WebP up to 8 MB, reduces the longest side to 850 pixels and submits PNG. The server checks the PNG structure and decompressed size and rebuilds the image without ancillary metadata. The processed limit is 3 MB per photo. Photos cannot be replaced or removed after submission in this version.
+
+MongoDB storage is enabled by default. For optional Cloudinary storage, set PHOTO_STORAGE=cloudinary and provide CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET only in the server environment. Restart the server. New photos use authenticated Cloudinary storage. Existing MongoDB photos continue to work. Keep the original cloud credentials available to read existing cloud photos. Cloudinary transport was tested with mocked responses. Test actual uploads and retrieval with non-sensitive images before deploying. Interrupted cloud writes may leave orphan assets that need manual cleanup.
+
 ### Notifications
 
 The donor and NGO bell shows the latest 50 delivered updates. Open an item to mark it read and view the donation, or mark all shown items as read. Listings outside your current access or the 500-record list display an unavailable message. The app refreshes alerts every 30 seconds while visible and on opening the inbox.
@@ -158,6 +166,7 @@ References: [Render Node/Express deployment](https://render.com/docs/deploy-node
 | POST | /api/auth/register | Create donor/NGO/sponsor |
 | POST | /api/auth/login | Sign in |
 | GET | /api/auth/me | Current user |
+| GET | /api/donations/:id/photos/:kind | Protected PNG for food or inspection |
 | GET | /api/donations | Role-scoped list |
 | POST | /api/donations | New donor listing |
 | PATCH | /api/donations/:id | Edit available donor listing |
@@ -182,7 +191,7 @@ Authorization header: Bearer <JWT>. Errors use a consistent JSON message (400 in
 npm test
 ```
 
-All 14 policy tests, 5 donation discovery tests, 7 notification tests, 9 reward tests and 6 withdrawal API tests with stubbed database models passed and the Vite production build succeeded using the installed dependencies. The database integration test was skipped because MONGODB_TEST_URI was not configured. Manual browser workflow and full database integration testing are still pending.
+All 14 policy tests, 5 donation discovery tests, 7 notification tests, 9 reward tests, 5 photo tests and 6 withdrawal API tests with stubbed database models passed and the Vite production build succeeded using the installed dependencies. The database integration test was skipped because MONGODB_TEST_URI was not configured. Manual browser workflow and full database integration testing are still pending.
 
 After installing dependencies, run the integration test on a dedicated **test-only Atlas cluster/user** with permission to create and drop the randomly named foodbridge_test_* database. Set MONGODB_TEST_URI in your terminal environment (not in source), then run npm test. The integration test validates account approval, role checks, invalid input, claiming, inspection, distribution, reward and funding balances, and the duplicate distribution guard. It is intentionally isolated from production data.
 
@@ -211,7 +220,7 @@ I used Code0 in VS Code to review stale approval handling, city filtering and de
 - Donations are whole listings, not partial requests. A declined request is recorded as a status change; no separate competing-request database.
 - Expiry is enforced during list/action requests and on conditional updates, not by a background scheduler. Older listings without a separate pickup deadline fall back to their consumption deadline until edited; new or edited listings must provide a strictly earlier pickup cutoff.
 - Duplicate matching is a heuristic. Legitimate batches may coincide, and changed names or preparation times can evade matching. Each reward uses a single campaign.
-- Admin approval is manual; external registration verification, photo upload, maps, email reminders, pagination beyond 500 records and advanced reporting are future work.
+- Admin approval is manual; external registration verification, maps, email reminders, pagination beyond 500 records and advanced reporting are future work.
 - Initial package installation and application startup succeeded on the local machine. The production build passed; full database integration and manual browser QA remain pending.
 - Public hosting and GitHub publication remain pending those checks.
 

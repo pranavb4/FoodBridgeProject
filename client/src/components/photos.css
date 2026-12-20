@@ -1,0 +1,13 @@
+.photo-picker { padding: 14px; background: #f5f9f5; border: 1px dashed #b6ccbd; border-radius: 12px; }
+.photo-picker, .photo-picker label { display: grid; gap: 10px; min-width: 0; font-size: 14px; }
+.photo-picker strong, .photo-view > div { display: flex; align-items: center; gap: 8px; }
+.photo-picker input { max-width: 100%; min-width: 0; font-size: 13px; }
+.photo-picker input::file-selector-button { color: #fff; background: var(--green); border: 0; padding: 9px 12px; margin-right: 8px; border-radius: 7px; cursor: pointer; }
+.photo-picker small { color: #4f6657; line-height: 1.5; }
+.photo-picker img { max-height: 200px; max-width: 100%; border-radius: 8px; }
+.photo-picker [role=alert] { color: #963727; }
+.photo-open { margin: 10px 12px 10px 0; font-size: 13px; }
+.photo-view { border: 0; border-radius: 16px; padding: 16px; max-width: min(94vw, 890px); color: var(--dark); }
+.photo-view::backdrop { background: #10241ee0; }
+.photo-view > div { justify-content: space-between; margin-bottom: 12px; overflow-wrap: anywhere; }
+.photo-view img { display: block; max-width: 100%; max-height: 73vh; object-fit: contain; border-radius: 8px; }
