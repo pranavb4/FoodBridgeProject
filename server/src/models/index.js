@@ -1,0 +1,35 @@
+import mongoose from 'mongoose';
+const { Schema, model } = mongoose;
+const ref = (modelName, required = true) => ({ type: Schema.Types.ObjectId, ref: modelName, required });
+const userSchema = new Schema({
+  name: { type: String, required: true, trim: true }, email: { type: String, required: true, unique: true, lowercase: true, trim: true },
+  passwordHash: { type: String, required: true, select: false },
+  role: { type: String, enum: ['donor','ngo','sponsor','admin'], required: true },
+  city: { type: String, required: true }, registration: { type: String, default: '' },
+  verified: { type: Boolean, default: false }
+}, { timestamps: true });
+const donationSchema = new Schema({
+  donor: ref('User'), name: String, category: String, holding: String, servings: Number,
+  preparedAt: Date, deadline: Date, temperature: Number, city: String, address: String, allergens: String,
+  unserved: Boolean, cleanPackaging: Boolean, storageConfirmed: Boolean,
+  status: { type: String, enum: ['Available','Requested','Accepted','Collected','Distributed','Rejected','Cancelled','Expired'], default: 'Available' },
+  ngo: ref('User', false), requestAt: Date, inspection: {
+    packaging: Boolean, appearance: Boolean, storage: Boolean, label: Boolean, transport: Boolean, temperature: Number, checkedAt: Date
+  }, distribution: { servings: Number, area: String, temperature: Number, checkedAt: Date },
+  reason: String, rewardPaise: { type: Number, default: 0 },
+  history: [{ status: String, by: ref('User', false), at: { type: Date, default: Date.now }, note: String }]
+}, { timestamps: true });
+donationSchema.index({ status: 1, deadline: 1 });
+donationSchema.index({ donor: 1, createdAt: -1 });
+donationSchema.index({ ngo: 1 });
+const sponsorshipSchema = new Schema({
+  sponsor: ref('User'), title: { type: String, required: true }, amountPaise: Number, remainingPaise: Number
+}, { timestamps: true });
+sponsorshipSchema.index({ remainingPaise: 1, createdAt: 1 });
+const rewardSchema = new Schema({
+  donation: { ...ref('Donation'), unique: true }, donor: ref('User'), sponsorship: ref('Sponsorship'), amountPaise: Number
+}, { timestamps: true });
+export const User = model('User', userSchema);
+export const Donation = model('Donation', donationSchema);
+export const Sponsorship = model('Sponsorship', sponsorshipSchema);
+export const Reward = model('Reward', rewardSchema);
