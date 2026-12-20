@@ -14,8 +14,8 @@ Restaurants and households may have surplus food, while NGOs need reliable donat
 | Admin | Review donor/NGO account details, approve/revoke access, view platform activity |
 
 - JWT authentication with bcrypt password hashing and server-side role permission checks.
-- Food information, quantities, preparation/packing timestamps, deadline, storage assurances, allergens and measured holding temperature.
-- Validated lifecycle, atomic claim and status updates, expiry detection, inspection and final distribution checks.
+- Food information, quantities, preparation/packing timestamps, separate pickup and consumption deadlines, storage assurances, allergens and measured holding temperature.
+- Validated lifecycle, atomic claim and status updates, expiry detection, inspection and final distribution checks. Uncollected food expires at its pickup cutoff; collected food must be distributed before its consumption deadline.
 - Integer-paise reward ledger with one reward per donation. Simulated ₹10 per actual serving, capped at 30 servings per donation; eligible funding is allocated from the oldest single sponsorship with sufficient balance. No allocation if no campaign can cover the entire amount.
 - React dashboards, search and filtering, status history, and responsive layout.
 
@@ -160,7 +160,7 @@ Authorization header: Bearer <JWT>. Errors use a consistent JSON message (400 in
 npm test
 ```
 
-The policy suite passed 12/12 tests in the initial workspace. The database integration test was skipped because MONGODB_TEST_URI was not configured. Package installation and the browser build could not be completed in the restricted workspace because the npm registry was unreachable. No unverified claim of full end-to-end testing is made.
+After the pickup-cutoff feature, all 14 policy tests passed and the Vite production build succeeded using the installed dependencies. The database integration test was skipped because MONGODB_TEST_URI was not configured. Manual browser workflow and full database integration testing are still pending.
 
 After installing dependencies, run the integration test on a dedicated **test-only Atlas cluster/user** with permission to create and drop the randomly named foodbridge_test_* database. Set MONGODB_TEST_URI in your terminal environment (not in source), then run npm test. The integration test validates account approval, role checks, invalid input, claiming, inspection, distribution, reward and funding balances, and the duplicate distribution guard. It is intentionally isolated from production data.
 
@@ -187,10 +187,10 @@ The assignment specifically requires Code0. Code0 itself was not available in th
 - The conservative demo rule limits cooked food to two hours from preparation, with holding checks. This is not a universal legal or scientific safe-consumption guarantee. Packaged food deadline depends on accurate use-by information, verified physically.
 - Sponsors and rewards are simulated. No payment processing, withdrawals, actual funds, or financial eligibility commitments.
 - Donations are whole listings, not partial requests. A declined request is recorded as a status change; no separate competing-request database.
-- Expiry is enforced during list/action requests and on conditional updates, not by a background scheduler.
+- Expiry is enforced during list/action requests and on conditional updates, not by a background scheduler. Older listings without a separate pickup deadline fall back to their consumption deadline until edited; new or edited listings must provide a strictly earlier pickup cutoff.
 - MVP uses one campaign per reward and per-donation incentive cap, not a daily cap; no risk scoring or actual sponsor commitments.
 - Admin approval is manual; external registration verification, photo upload, maps, reminders, pagination beyond 500 records and advanced reporting are future work.
-- Initial package installation, full build, real database integration and manual browser QA remain to be done on a network-connected machine.
+- Initial package installation and application startup succeeded on the local machine. The production build passed; full database integration and manual browser QA remain pending.
 - Public hosting and GitHub publication remain pending those checks.
 
 ## Safety references

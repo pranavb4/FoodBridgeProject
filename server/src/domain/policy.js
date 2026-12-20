@@ -9,7 +9,8 @@ export function cleanText(value, label, max = 200) {
   return value.trim();
 }
 export const ROLES = ['donor', 'ngo', 'sponsor', 'admin'];
-export const ACTIVE = ['Available', 'Requested', 'Accepted', 'Collected'];
+export const PICKUP_PENDING = ['Available', 'Requested', 'Accepted'];
+export const ACTIVE = [...PICKUP_PENDING, 'Collected'];
 export const RATE_PAISE = 1000;
 export const MAX_REWARDED_SERVINGS = 30;
 export const rewardFor = servings => Math.min(servings, MAX_REWARDED_SERVINGS) * RATE_PAISE;
@@ -29,11 +30,13 @@ export function donationInput(body, now = new Date()) {
   requireValue(Number.isInteger(servings) && servings > 0 && servings <= 1000, 'Quantity must be 1–1000 whole servings.');
   const preparedAt = validDate(body.preparedAt, 'preparation/packing time');
   const deadline = validDate(body.deadline, 'consumption deadline');
+  const pickupDeadline = validDate(body.pickupDeadline, 'pickup deadline');
   requireValue(preparedAt <= now && deadline > now && deadline > preparedAt, 'Check preparation time and future consumption deadline.');
+  requireValue(pickupDeadline > now && pickupDeadline < deadline, 'Pickup deadline must be in the future and strictly before consumption deadline.');
   if (category !== 'Packaged') requireValue(deadline - preparedAt <= 2 * 60 * 60 * 1000, 'Demo policy: cooked food deadline must be within two hours of preparation.');
   requireValue(body.unserved === true && body.cleanPackaging === true && body.storageConfirmed === true, 'Confirm unserved food, clean packaging and safe storage history.');
   const temperature = holding === 'Shelf-stable' ? null : checkTemperature(body.temperature, holding, category);
-  return { name, category, holding, servings, preparedAt, deadline, temperature,
+  return { name, category, holding, servings, preparedAt, pickupDeadline, deadline, temperature,
     city: cleanText(body.city, 'City', 80), address: cleanText(body.address, 'Pickup address', 300),
     allergens: cleanText(body.allergens, 'Ingredients/allergens (or none known)', 300),
     unserved: true, cleanPackaging: true, storageConfirmed: true };
@@ -48,6 +51,8 @@ export function checkTemperature(value, holding, category) {
 }
 export function inspectInput(body, donation, now = new Date()) {
   requireValue(donation.deadline > now, 'Consumption deadline passed.', 409);
+  // Records created before this feature use the consumption deadline as their pickup cutoff.
+  requireValue((donation.pickupDeadline ?? donation.deadline) > now, 'Pickup deadline passed.', 409);
   requireValue(body.packaging === true && body.appearance === true && body.storage === true && body.label === true && body.transport === true, 'All safety checks must pass. Reject the donation if any check fails.');
   return { packaging: true, appearance: true, storage: true, label: true, transport: true,
     temperature: donation.holding === 'Shelf-stable' ? null : checkTemperature(body.temperature, donation.holding, donation.category),

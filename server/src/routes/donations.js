@@ -2,18 +2,28 @@ import { Router } from 'express';
 import mongoose from 'mongoose';
 import { Donation, Reward, Sponsorship } from '../models/index.js';
 import { allow, authenticate, verified } from '../middleware/auth.js';
-import { ACTIVE, cleanText, donationInput, ensureTransition, inspectInput, checkTemperature, requireValue, rewardFor } from '../domain/policy.js';
+import { ACTIVE, PICKUP_PENDING, cleanText, donationInput, ensureTransition, inspectInput, checkTemperature, requireValue, rewardFor } from '../domain/policy.js';
 const router = Router();
 router.use(authenticate);
 const own = (id, user) => String(id) === String(user._id);
 const idCheck = id => requireValue(mongoose.isValidObjectId(id), 'Invalid donation ID.', 400);
-async function expire() {
-  await Donation.updateMany({ status: { $in: ACTIVE }, deadline: { $lte: new Date() } }, {
-    $set: { status: 'Expired' }, $push: { history: { status: 'Expired', at: new Date(), note: 'Consumption deadline passed' } }
+// Check the applicable cutoff in the database as part of each conditional write.
+function openUntil(status, now = new Date()) {
+  const consumption = { deadline: { $gt: now } };
+  if (status === 'Collected') return consumption;
+  return { ...consumption, $or: [{ pickupDeadline: { $gt: now } }, { pickupDeadline: null }] };
+}
+async function expire(now = new Date()) {
+  await Donation.updateMany({ status: { $in: ACTIVE }, deadline: { $lte: now } }, {
+    $set: { status: 'Expired' }, $push: { history: { status: 'Expired', at: now, note: 'Consumption deadline passed' } }
+  });
+  await Donation.updateMany({ status: { $in: PICKUP_PENDING }, pickupDeadline: { $type: 'date', $lte: now } }, {
+    $set: { status: 'Expired' }, $push: { history: { status: 'Expired', at: now, note: 'Pickup deadline passed before collection' } }
   });
 }
 function visible(d, user) {
   const data = d.toObject ? d.toObject() : d;
+  data.pickupDeadline ??= data.deadline;
   const donor = data.donor?._id ?? data.donor;
   const ngo = data.ngo?._id ?? data.ngo;
   if (user.role !== 'admin' && !own(donor, user) && !(own(ngo, user) && ['Accepted','Collected','Distributed','Rejected'].includes(data.status))) delete data.address;
@@ -37,8 +47,8 @@ router.post('/', allow('donor'), verified, async (req,res) => {
 router.patch('/:id', allow('donor'), verified, async (req,res) => {
   idCheck(req.params.id);
   const fields = donationInput(req.body);
-  const donation = await Donation.findOneAndUpdate({ _id: req.params.id, donor: req.user._id, status: 'Available', deadline: { $gt: new Date() } }, { $set: fields }, { new: true, runValidators: true });
-  requireValue(donation, 'Only your available donation can be edited.', 409);
+  const donation = await Donation.findOneAndUpdate({ _id: req.params.id, donor: req.user._id, status: 'Available', ...openUntil('Available') }, { $set: fields }, { new: true, runValidators: true });
+  requireValue(donation, 'Only your available donation before its pickup cutoff can be edited.', 409);
   res.json({ donation });
 });
 router.post('/:id/action', verified, async (req,res) => {
@@ -101,8 +111,8 @@ router.post('/:id/action', verified, async (req,res) => {
   set.status = target;
   const update = { $set: set, $push: { history: { status: target, by: req.user._id, at: new Date(), note } } };
   if (Object.keys(unset).length) update.$unset = unset;
-  const changed = await Donation.findOneAndUpdate({ _id: d._id, status: d.status, deadline: { $gt: new Date() } }, update, { new: true, runValidators: true });
-  requireValue(changed, 'Status changed. Refresh and try again.', 409);
+  const changed = await Donation.findOneAndUpdate({ _id: d._id, status: d.status, ...openUntil(d.status) }, update, { new: true, runValidators: true });
+  requireValue(changed, 'Status changed or the deadline passed. Refresh and try again.', 409);
   res.json({ donation: visible(changed, req.user) });
 });
 export default router;

@@ -2,7 +2,7 @@
 
 ## Unit tests (executed)
 
-12 pure business-policy tests passed in the restricted development workspace. One MongoDB integration test was skipped. Backend JavaScript syntax checked with node --check. npm registry DNS/network access unavailable, so no frontend runtime/build or live API/database claim.
+14 pure business-policy tests passed, including two new pickup-cutoff tests. One MongoDB integration test was skipped. The React production build succeeded after the installed dependencies were made available. No claim is made of full browser or live API/database testing.
 
 ## Integration test (pending)
 
@@ -18,7 +18,10 @@ Run npm install, npm test, then configure MONGODB_TEST_URI with a dedicated test
 | Donor requests own food | No button; API 403 |
 | Valid listing | Available, correct role visibility |
 | Invalid/non-numeric quantity | Rejected |
-| Expired deadline | Rejected; current listing expires |
+| Expired consumption deadline | Rejected; current listing expires |
+| Missing, past, equal or later pickup cutoff | Listing rejected |
+| Pickup cutoff passes before collection | Expired; request/accept/collect blocked |
+| Pickup cutoff passes after collection | Distribution still permitted before consumption cutoff |
 | NGO requests | Requested; one active request |
 | Donor declines | Available again |
 | Unassigned NGO tries collecting | 403 |

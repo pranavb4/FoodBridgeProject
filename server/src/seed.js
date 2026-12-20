@@ -20,7 +20,7 @@ try {
     const donor = await User.findOne({ email: 'donor@foodbridge.test' });
     const sponsor = await User.findOne({ email: 'sponsor@foodbridge.test' });
     if (!(await Donation.exists({ donor: donor._id, status: 'Available', deadline: { $gt: new Date() } }))) {
-      await Donation.create({ donor: donor._id, name: 'Sealed rice packs', category: 'Packaged', holding: 'Shelf-stable', servings: 24, preparedAt: new Date(), deadline: new Date(Date.now()+86400000), city: 'Panvel', address: 'Demo pickup point', allergens: 'Rice (demo label)', unserved: true, cleanPackaging: true, storageConfirmed: true, history: [{ status: 'Available', by: donor._id }] });
+      await Donation.create({ donor: donor._id, name: 'Sealed rice packs', category: 'Packaged', holding: 'Shelf-stable', servings: 24, preparedAt: new Date(), pickupDeadline: new Date(Date.now()+43200000), deadline: new Date(Date.now()+86400000), city: 'Panvel', address: 'Demo pickup point', allergens: 'Rice (demo label)', unserved: true, cleanPackaging: true, storageConfirmed: true, history: [{ status: 'Available', by: donor._id }] });
     }
     if (!(await Sponsorship.exists({ sponsor: sponsor._id }))) await Sponsorship.create({ sponsor: sponsor._id, title: 'Community meals (demo)', amountPaise: 100000, remainingPaise: 100000 });
     console.log('Demo accounts: donor@foodbridge.test, ngo@foodbridge.test, sponsor@foodbridge.test; password DemoOnly123! (local demo only).');

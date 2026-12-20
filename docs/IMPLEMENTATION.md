@@ -4,7 +4,7 @@
 - Express authentication middleware validates the token and looks up the user; role checks are server-side, not just hidden UI buttons.
 - Mongoose models map collections and ObjectId references. Donation includes request and inspection state; reward has a unique donation reference.
 - The pure policy module is independently testable and rejects unsafe/incomplete input. It also defines allowed state transitions and the simulated reward rule.
-- Conditional MongoDB updates include the old state and deadline. This means only one concurrent claim can succeed.
+- Conditional MongoDB updates include the old state and applicable cutoff. For uncollected listings, both pickup and consumption must be in the future. After collection, only the consumption cutoff applies. This means only one concurrent claim can succeed and a late pickup cannot slip through a stale screen.
 - Distribution uses a MongoDB transaction: the campaign balance change, reward creation and donation status either commit together or roll back together. Integer paise avoids floating-point currency errors.
 - Prepared/packed time and consume-before fields are not proof of safe food. The independent physical check is recorded by NGO staff; no certification is made.
 - Environment variables keep database credentials and JWT secret outside the repository.

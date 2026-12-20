@@ -6,7 +6,7 @@ test('MongoDB-backed end-to-end API workflow', { skip: !process.env.MONGODB_TEST
   process.env.JWT_SECRET = 'test-only-jwt-secret-with-more-than-32-characters';
   const { default: mongoose } = await import('mongoose');
   const { default: bcrypt } = await import('bcryptjs');
-  const { User, Sponsorship, Reward } = await import('../src/models/index.js');
+  const { User, Donation, Sponsorship, Reward } = await import('../src/models/index.js');
   const { createApp } = await import('../src/app.js');
   const dbName = 'foodbridge_test_' + randomUUID().replaceAll('-', '');
   await mongoose.connect(process.env.MONGODB_TEST_URI, { dbName });
@@ -32,7 +32,7 @@ test('MongoDB-backed end-to-end API workflow', { skip: !process.env.MONGODB_TEST
     assert.equal(r.status,201);return r.data;
   };
   const donor=await register('donor'),ngo=await register('ngo'),sponsor=await register('sponsor');
-  const payload={name:'Test rice',category:'Vegetarian',holding:'Hot',servings:12,preparedAt:new Date(Date.now()-60000),deadline:new Date(Date.now()+3600000),temperature:67,city:'Panvel',address:'Test pickup',allergens:'Rice',unserved:true,cleanPackaging:true,storageConfirmed:true};
+  const payload={name:'Test rice',category:'Vegetarian',holding:'Hot',servings:12,preparedAt:new Date(Date.now()-60000),pickupDeadline:new Date(Date.now()+1800000),deadline:new Date(Date.now()+3600000),temperature:67,city:'Panvel',address:'Test pickup',allergens:'Rice',unserved:true,cleanPackaging:true,storageConfirmed:true};
   assert.equal((await request('/donations','POST',payload,donor.token)).status,403);
   for (const user of [donor,ngo]) assert.equal((await request('/admin/users/'+user.user.id+'/verify','PATCH',{verified:true},admin)).status,200);
   assert.equal((await request('/auth/login','POST',{email:'donor@test.example',password:'bad'})).status,401);
@@ -52,6 +52,8 @@ test('MongoDB-backed end-to-end API workflow', { skip: !process.env.MONGODB_TEST
   const inspection={packaging:true,appearance:true,storage:true,label:true,transport:true,temperature:68};
   assert.equal((await action('collect',ngo.token,{...inspection,temperature:30})).status,400);
   assert.equal((await action('collect',ngo.token,inspection)).status,200);
+  // Once collected, a passed pickup cutoff must not interrupt a timely distribution.
+  await Donation.updateOne({_id:donationId},{$set:{pickupDeadline:new Date(Date.now()-1000)}});
   assert.equal((await action('distribute',ngo.token,{servings:11,area:'Panvel',temperature:66,finalCheck:true})).status,200);
   assert.equal((await action('distribute',ngo.token,{servings:11,area:'Panvel',temperature:66,finalCheck:true})).status,409);
   assert.equal(await Reward.countDocuments({donation:donationId}),1);
@@ -59,4 +61,10 @@ test('MongoDB-backed end-to-end API workflow', { skip: !process.env.MONGODB_TEST
   const rewards=await request('/rewards','GET',undefined,donor.token);
   assert.equal(rewards.data.rewards[0].amountPaise,11000);
   assert.equal((await request('/admin/users','GET',undefined,donor.token)).status,403);
+  const late = await request('/donations','POST',payload,donor.token);
+  assert.equal(late.status,201);
+  await Donation.updateOne({_id:late.data.donation._id},{$set:{pickupDeadline:new Date(Date.now()-1000)}});
+  const expired = await request('/donations/'+late.data.donation._id+'/action','POST',{action:'request'},ngo.token);
+  assert.equal(expired.status,409);
+  assert.equal((await Donation.findById(late.data.donation._id)).status,'Expired');
 });

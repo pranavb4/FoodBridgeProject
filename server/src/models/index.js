@@ -10,7 +10,7 @@ const userSchema = new Schema({
 }, { timestamps: true });
 const donationSchema = new Schema({
   donor: ref('User'), name: String, category: String, holding: String, servings: Number,
-  preparedAt: Date, deadline: Date, temperature: Number, city: String, address: String, allergens: String,
+  preparedAt: Date, pickupDeadline: Date, deadline: Date, temperature: Number, city: String, address: String, allergens: String,
   unserved: Boolean, cleanPackaging: Boolean, storageConfirmed: Boolean,
   status: { type: String, enum: ['Available','Requested','Accepted','Collected','Distributed','Rejected','Cancelled','Expired'], default: 'Available' },
   ngo: ref('User', false), requestAt: Date, inspection: {
@@ -20,6 +20,7 @@ const donationSchema = new Schema({
   history: [{ status: String, by: ref('User', false), at: { type: Date, default: Date.now }, note: String }]
 }, { timestamps: true });
 donationSchema.index({ status: 1, deadline: 1 });
+donationSchema.index({ status: 1, pickupDeadline: 1 });
 donationSchema.index({ donor: 1, createdAt: -1 });
 donationSchema.index({ ngo: 1 });
 const sponsorshipSchema = new Schema({
