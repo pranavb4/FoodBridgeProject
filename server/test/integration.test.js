@@ -113,6 +113,15 @@ test('MongoDB-backed end-to-end API workflow', { skip: !process.env.MONGODB_TEST
   assert.equal((await approve()).status,409);
   assert.equal(await Reward.countDocuments({donation:duplicate._id}),1);
   assert.equal((await Sponsorship.findOne({sponsor:sponsor.user.id})).remainingPaise,79000);
+  for (const token of [donor.token, ngo.token]) {
+    const stats = await request('/stats','GET',undefined,token);
+    assert.equal(stats.status, 200);
+    assert.equal(stats.data.pickups, 2);
+    assert.equal(stats.data.completed, 2);
+    assert.equal(stats.data.servings, 21);
+    assert.equal(stats.data.rewards, 21000);
+    assert.equal(stats.data.week.reduce((sum, row) => sum + row.servings, 0), 21);
+  }
   const late = await request('/donations','POST',payload,donor.token);
   assert.equal(late.status,201);
   await Donation.updateOne({_id:late.data.donation._id},{$set:{pickupDeadline:new Date(Date.now()-1000)}});
