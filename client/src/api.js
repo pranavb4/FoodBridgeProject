@@ -1,0 +1,19 @@
+const BASE = import.meta.env.VITE_API_URL || '';
+export async function api(path, { method = 'GET', body, token } = {}) {
+  let response;
+  try {
+    response = await fetch(BASE + '/api' + path, {
+      method, headers: { ...(body ? { 'Content-Type': 'application/json' } : {}), ...(token ? { Authorization: 'Bearer ' + token } : {}) },
+      ...(body ? { body: JSON.stringify(body) } : {})
+    });
+  } catch { throw new Error('Cannot reach FoodBridge. Check the server and your connection.'); }
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) { const error = new Error(data.message || 'Request failed. Try again.'); error.status = response.status; throw error; }
+  return data;
+}
+export const money = paise => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 }).format((paise || 0) / 100);
+export const dateTime = value => value ? new Date(value).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : '—';
+export function localInput(date) {
+  const d = new Date(date);
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0,16);
+}
