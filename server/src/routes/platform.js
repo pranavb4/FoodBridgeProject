@@ -5,8 +5,18 @@ import { cleanText, amountToPaise, requireValue } from '../domain/policy.js';
 import { creditedToday } from '../services/rewards.js';
 import { dailyLimit } from '../domain/rewards.js';
 import { impactReport } from '../domain/impact.js';
+import { cityPattern, localPickups } from '../domain/matching.js';
 const router = Router();
 router.use(authenticate);
+router.get('/matches', allow('ngo', 'donor'), verified, async (req, res) => {
+  const { role, city } = req.user;
+  const matches = role === 'ngo'
+    ? await Donation.aggregate(localPickups(city, new Date()))
+    : await User.find({ role: 'ngo', verified: true, city: cityPattern(city) })
+      .select('name city').sort({ name: 1, _id: 1 }).limit(50);
+  res.json({ city, matches });
+});
+
 router.get('/stats', async (req,res) => {
   const now = new Date();
   const report = impactReport(req.user, now);
