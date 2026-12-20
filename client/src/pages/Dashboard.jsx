@@ -7,6 +7,7 @@ import { DonationCard } from '../components/DonationCard';
 import { SponsorForm } from '../components/SponsorForm';
 import { api, money, dateTime } from '../api';
 import { discover } from '../discovery';
+import { NotificationBell } from '../components/NotificationBell';
 import { DonationFilters } from '../components/DonationFilters';
 
 export function Dashboard({session,onLogout}) {
@@ -30,14 +31,32 @@ export function Dashboard({session,onLogout}) {
   const cards=[['Donations',stats.count??0,Utensils],['Distributed',stats.completed??0,CheckCircle2],['Servings shared',stats.servings??0,HandHeart],user.role==='sponsor'?['Your available funds',money(stats.remaining),Wallet]:['Recorded rewards',money(stats.rewards),Banknote]];
   const defaults = { query: '', city: '', status: 'All statuses', order: user.role === 'ngo' ? 'pickup' : 'newest' };
   const [filters, setFilters] = useState(defaults);
-  const filtered = discover(data.donations, filters);
+  const [selectedId, setSelectedId] = useState(null);
+  function visitDonation(id) {
+    setPage('Donations');
+    setSelectedId(id);
+    setFilters(defaults);
+    setSuccess('');
+    load();
+  }
+  const filtered = selectedId
+    ? data.donations.filter(item => item._id === selectedId)
+    : discover(data.donations, filters);
   const renderDonations=(list)=>list.length?<div className="donation-grid">{list.map(d=><DonationCard key={d._id} d={d} user={user} action={(action,donation)=>open({type:'action',action,donation})} edit={donation=>open({type:'donation',donation})}/>)}</div>:<Empty text="No donations match your view."/>;
-  return <div className="app"><aside className={'sidebar '+(mobile?'show':'')}><Brand/><div className="workspace-label">WORKSPACE</div><nav>{nav.map(([label,Icon])=><button className={page===label?'active':''} key={label} onClick={()=>{setPage(label);setMobile(false);setSuccess('')}}><Icon size={19}/>{label}</button>)}</nav><div className="sidebar-bottom"><div className="identity"><div className="avatar">{user.name.slice(0,1).toUpperCase()}</div><div><b>{user.name}</b><small>{roles[user.role]}</small></div></div><button className="logout" onClick={onLogout}><LogOut size={18}/> Sign out</button></div></aside>
-  <div className="main"><header><button className="mobile-menu icon-button" onClick={()=>setMobile(!mobile)} aria-label="Toggle menu"><Menu/></button><span className="breadcrumb">Workspace <span>/</span> {page}</span><div className="header-actions"><button className="icon-button" aria-label="Refresh" onClick={load} disabled={busy}><RefreshCw size={18}/></button><span className="role-chip">{roles[user.role]}</span></div></header>
+  return <div className="app"><aside className={'sidebar '+(mobile?'show':'')}><Brand/><div className="workspace-label">WORKSPACE</div><nav>{nav.map(([label,Icon])=><button className={page===label?'active':''} key={label} onClick={()=>{setSelectedId(null);setPage(label);setMobile(false);setSuccess('')}}><Icon size={19}/>{label}</button>)}</nav><div className="sidebar-bottom"><div className="identity"><div className="avatar">{user.name.slice(0,1).toUpperCase()}</div><div><b>{user.name}</b><small>{roles[user.role]}</small></div></div><button className="logout" onClick={onLogout}><LogOut size={18}/> Sign out</button></div></aside>
+  <div className="main"><header><button className="mobile-menu icon-button" onClick={()=>setMobile(!mobile)} aria-label="Toggle menu"><Menu/></button><span className="breadcrumb">Workspace <span>/</span> {page}</span><div className="header-actions">
+    {['donor', 'ngo'].includes(user.role) && <NotificationBell token={token} onLogout={onLogout}
+      refreshKey={data.donations} onVisit={visitDonation}/>}
+    <button className="icon-button" aria-label="Refresh" onClick={load} disabled={busy}><RefreshCw size={18}/></button><span className="role-chip">{roles[user.role]}</span></div></header>
   <main className="content"><div className="page-heading"><div><p className="eyebrow">{page==='Overview'?'Welcome, '+user.name.split(' ')[0]:'FoodBridge'}</p><h1>{title}</h1><p>{page==='Overview'?'Manage donations, track progress and make every serving count.':page==='Donations'?'Track food from availability to distribution.':page==='Sponsorships'?'Manage simulated funding and track the impact of verified donations.':page==='Verification'?'Review donor and NGO registration details.':'Incentives recorded after verified distribution.'}</p></div>{user.role==='donor'&&user.verified&&['Overview','Donations'].includes(page)&&<button className="primary" onClick={()=>open({type:'donation'})}><Plus size={19}/> New donation</button>}{user.role==='sponsor'&&['Overview','Sponsorships'].includes(page)&&<button className="primary" onClick={()=>open({type:'sponsor'})}><Plus size={19}/> Sponsor meals</button>}</div>
   {!user.verified&&<Notice>Account awaiting verification. Ask an administrator to review your registration, then sign out and back in.</Notice>}{error&&<Notice type="error">{error}</Notice>}{success&&<Notice type="success">{success}</Notice>}{busy&&!modal&&<div className="loading">Loading…</div>}
   {page==='Overview'&&<><div className="stat-grid">{cards.map(([label,value,Icon])=><div className="stat" key={label}><div className="stat-icon"><Icon size={21}/></div><span>{label}</span><strong>{value}</strong></div>)}</div><div className="impact-banner"><div><HandHeart size={24}/><h2>From surplus to support.</h2><p>Verified collections reduce waste and connect food with communities. All rewards on this platform are simulated.</p></div><button className="secondary" onClick={()=>setPage('Donations')}>View donations <ArrowRight size={16}/></button></div><div className="section-heading"><h2>Recent donations</h2><button className="link" onClick={()=>setPage('Donations')}>View all <ArrowRight size={15}/></button></div>{renderDonations(data.donations.slice(0,3))}</>}
-  {page==='Donations'&&<><DonationFilters donations={data.donations} user={user}
+  {page==='Donations'&&selectedId&&<>
+    <div className="section-heading"><button className="link" onClick={() => setSelectedId(null)}>View all donations</button></div>
+    {!busy && !error && (filtered.length ? renderDonations(filtered) :
+      <Empty text="This donation is no longer available in your listings."/>)}
+  </>}
+  {page==='Donations'&&!selectedId&&<><DonationFilters donations={data.donations} user={user}
     filters={filters} onChange={setFilters} onReset={() => setFilters(defaults)}
     count={filtered.length}/>{renderDonations(filtered)}</>}
   {page==='Sponsorships'&&<><Notice>Demo funding only. No real money or payment processing is involved.</Notice>{data.sponsorships?.length?<div className="donation-grid">{data.sponsorships.map(s=><article className="donation-card" key={s._id}><div className="food-icon"><HandHeart/></div><h3>{s.title}</h3><p>{s.sponsor?.name}</p><div className="sponsor-amount">{money(s.remainingPaise)} <small>remaining</small></div><div className="progress"><div style={{width:((s.amountPaise-s.remainingPaise)/s.amountPaise*100)+'%'}}/></div><p className="muted">{money(s.amountPaise-s.remainingPaise)} used of {money(s.amountPaise)}</p></article>)}</div>:<Empty text="No sponsorships yet."/>}</>}

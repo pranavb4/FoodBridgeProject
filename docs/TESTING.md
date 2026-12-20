@@ -2,7 +2,7 @@
 
 ## Unit tests (executed)
 
-14 policy tests, 5 donation discovery tests and 6 Express API tests with stubbed database models passed. One MongoDB integration test was skipped. The React production build succeeded after the installed dependencies were made available. No claim is made of full browser or live API/database testing.
+14 policy tests, 5 donation discovery tests, 7 notification tests and 6 Express API tests with stubbed database models passed. One MongoDB integration test was skipped. The React production build succeeded after the installed dependencies were made available. No claim is made of full browser or live API/database testing.
 
 ## Integration test (pending)
 
@@ -14,6 +14,11 @@ Run npm install, npm test, then configure MONGODB_TEST_URI with a dedicated test
 | --- | --- |
 | NGO city filter | Panvel excludes New Panvel. Reset restores all cities. |
 | Earliest pickup first | Upcoming uncollected listings appear before collected or past listings. |
+| Request a listing as NGO | Donor bell shows an unread request within 30 seconds |
+| Decline and request again | Original NGO receives the decision and can open the listing while available |
+| Accept within 15 minutes of pickup | Both participants see a reminder until collection or cutoff |
+| Read an item and refresh | Its read state persists only for that account |
+| Distribute with funding | Donor receives one simulated credit alert with the correct amount |
 | Duplicate registration | 409 error; readable message |
 | Bad password | 401; readable message |
 | Donor before admin approval | Server refuses listing (403) |

@@ -1,0 +1,26 @@
+.inbox-bell { position: relative; }
+.inbox-bell span {
+  position: absolute; top: -3px; right: -5px; background: #a63823; color: white;
+  min-width: 18px; border-radius: 14px; padding: 2px 4px; font-size: 11px; font-weight: 700;
+}
+.inbox {
+  width: min(435px, 94vw); max-height: 80dvh; padding: 0 0 12px;
+  color: var(--dark); border: 0; border-radius: 16px; box-shadow: 0 14px 55px #122f2733;
+}
+.inbox::backdrop { background: #142b2470; }
+.inbox-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 18px; font-size: 13px; }
+.inbox-head h2 { font-size: 21px; }
+.inbox-row {
+  display: grid; grid-template-columns: 22px 1fr 8px; gap: 10px; width: 100%;
+  padding: 16px 18px; border: 0; border-top: 1px solid var(--line); background: white;
+  text-align: left; color: var(--dark); font-size: 14px; outline-offset: -3px;
+}
+.inbox-row > span { display: grid; gap: 4px; overflow-wrap: anywhere; }
+.inbox-row small { color: #526b5f; }
+.inbox-row.unread { background: #eff8ee; }
+.inbox-row i { margin-top: 5px; height: 8px; border-radius: 50%; background: var(--green); }
+.inbox-row:hover { background: #e4f1e6; }
+@media(max-width: 480px) {
+  header .role-chip { display: none; }
+  header .breadcrumb { font-size: 12px; }
+}

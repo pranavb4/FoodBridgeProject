@@ -19,6 +19,12 @@ Restaurants and households may have surplus food, while NGOs need reliable donat
 - Integer-paise reward ledger with one reward per donation. Simulated ₹10 per actual serving, capped at 30 servings per donation; eligible funding is allocated from the oldest single sponsorship with sufficient balance. No allocation if no campaign can cover the entire amount.
 - React dashboards, search and filtering, status history, and responsive layout.
 
+### Notifications
+
+The donor and NGO bell shows the latest 50 delivered updates. Open an item to mark it read and view the donation, or mark all shown items as read. Listings outside your current access or the 500-record list display an unavailable message. The app refreshes alerts every 30 seconds while visible and on opening the inbox.
+
+Requests, decisions, withdrawals, cancellations, collection, inspection rejection and distribution trigger updates for the other participant. A funded distribution includes the simulated reward amount. Acceptance schedules a reminder for both participants 15 minutes before pickup, or immediately for a shorter window. Only active accepted pickups show reminders. Existing events before this update are not backfilled. No email, SMS or background push service is used.
+
 ### Finding donations
 
 NGOs can open Donations and choose their city or browse all cities. Upcoming pickups appear first by default. Newest first restores the original listing order. The city selector uses exact city names after normalizing case and spacing, so Panvel and New Panvel remain separate. The filters operate on up to 500 loaded donations. Refresh to update the list as deadlines pass.
@@ -150,6 +156,8 @@ References: [Render Node/Express deployment](https://render.com/docs/deploy-node
 | POST | /api/donations | New donor listing |
 | PATCH | /api/donations/:id | Edit available donor listing |
 | POST | /api/donations/:id/action | request, withdraw, accept, decline, cancel, collect, reject, distribute |
+| GET | /api/notifications | Latest 50 delivered alerts for the signed-in donor or NGO |
+| PATCH | /api/notifications/read | Mark selected own notifications read with a JSON array named ids |
 | GET | /api/stats | Dashboard summary |
 | GET/POST | /api/sponsorships | List/create demo campaigns |
 | GET | /api/rewards | Donor/admin reward records |
@@ -166,7 +174,7 @@ Authorization header: Bearer <JWT>. Errors use a consistent JSON message (400 in
 npm test
 ```
 
-All 14 policy tests, 5 donation discovery tests and 6 withdrawal API tests with stubbed database models passed and the Vite production build succeeded using the installed dependencies. The database integration test was skipped because MONGODB_TEST_URI was not configured. Manual browser workflow and full database integration testing are still pending.
+All 14 policy tests, 5 donation discovery tests, 7 notification tests and 6 withdrawal API tests with stubbed database models passed and the Vite production build succeeded using the installed dependencies. The database integration test was skipped because MONGODB_TEST_URI was not configured. Manual browser workflow and full database integration testing are still pending.
 
 After installing dependencies, run the integration test on a dedicated **test-only Atlas cluster/user** with permission to create and drop the randomly named foodbridge_test_* database. Set MONGODB_TEST_URI in your terminal environment (not in source), then run npm test. The integration test validates account approval, role checks, invalid input, claiming, inspection, distribution, reward and funding balances, and the duplicate distribution guard. It is intentionally isolated from production data.
 
@@ -195,7 +203,7 @@ I used Code0 in VS Code to review stale approval handling, city filtering and de
 - Donations are whole listings, not partial requests. A declined request is recorded as a status change; no separate competing-request database.
 - Expiry is enforced during list/action requests and on conditional updates, not by a background scheduler. Older listings without a separate pickup deadline fall back to their consumption deadline until edited; new or edited listings must provide a strictly earlier pickup cutoff.
 - MVP uses one campaign per reward and per-donation incentive cap, not a daily cap; no risk scoring or actual sponsor commitments.
-- Admin approval is manual; external registration verification, photo upload, maps, reminders, pagination beyond 500 records and advanced reporting are future work.
+- Admin approval is manual; external registration verification, photo upload, maps, email reminders, pagination beyond 500 records and advanced reporting are future work.
 - Initial package installation and application startup succeeded on the local machine. The production build passed; full database integration and manual browser QA remain pending.
 - Public hosting and GitHub publication remain pending those checks.
 
