@@ -1,8 +1,9 @@
 import { Router } from 'express';
 import mongoose from 'mongoose';
-import { Donation, Reward, Sponsorship } from '../models/index.js';
+import { credit, lockDonor } from '../services/rewards.js';
+import { Donation } from '../models/index.js';
 import { allow, authenticate, verified } from '../middleware/auth.js';
-import { ACTIVE, PICKUP_PENDING, cleanText, donationInput, ensureTransition, inspectInput, checkTemperature, requireValue, rewardFor } from '../domain/policy.js';
+import { ACTIVE, PICKUP_PENDING, cleanText, donationInput, ensureTransition, inspectInput, checkTemperature, requireValue } from '../domain/policy.js';
 import { alertsFor } from '../domain/notifications.js';
 const router = Router();
 router.use(authenticate);
@@ -105,14 +106,14 @@ router.post('/:id/action', verified, async (req,res) => {
       await mongoose.connection.transaction(async session => {
         const current = await Donation.findOne({ _id: d._id, status: 'Collected', deadline: { $gt: new Date() }, ngo: req.user._id }).select('+alerts').session(session);
         requireValue(current, 'Donation is no longer eligible for distribution.', 409);
-        const amount = rewardFor(servings);
-        const fund = await Sponsorship.findOneAndUpdate({ remainingPaise: { $gte: amount } }, { $inc: { remainingPaise: -amount } }, { sort: { createdAt: 1 }, new: true, session });
+        const account = await lockDonor(current.donor, session);
+        const now = new Date();
+        requireValue(current.deadline > now, 'Donation expired.', 409);
         current.status = 'Distributed';
-        current.distribution = { servings, area, temperature, checkedAt: new Date() };
-        current.rewardPaise = fund ? amount : 0;
-        current.alerts.push(...alertsFor(action, current));
-        current.history.push({ status: 'Distributed', by: req.user._id, note: fund ? 'Simulated incentive recorded' : 'No single sponsorship has sufficient funds' });
-        if (fund) await Reward.create([{ donation: current._id, donor: current.donor, sponsorship: fund._id, amountPaise: amount }], { session });
+        current.distribution = { servings, area, temperature, checkedAt: now };
+        const outcome = await credit(current, account, session, now);
+        current.alerts.push(...alertsFor(action, current, now));
+        current.history.push({ status: 'Distributed', by: req.user._id, note: outcome });
         await current.save({ session });
         completed = current;
       });

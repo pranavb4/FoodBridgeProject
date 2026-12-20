@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 const { Schema, model } = mongoose;
 const ref = (modelName, required = true) => ({ type: Schema.Types.ObjectId, ref: modelName, required });
 const userSchema = new Schema({
+  rewardRevision: { type: Number, default: 0, select: false },
   name: { type: String, required: true, trim: true }, email: { type: String, required: true, unique: true, lowercase: true, trim: true },
   passwordHash: { type: String, required: true, select: false },
   role: { type: String, enum: ['donor','ngo','sponsor','admin'], required: true },
@@ -36,6 +37,7 @@ sponsorshipSchema.index({ remainingPaise: 1, createdAt: 1 });
 const rewardSchema = new Schema({
   donation: { ...ref('Donation'), unique: true }, donor: ref('User'), sponsorship: ref('Sponsorship'), amountPaise: Number
 }, { timestamps: true });
+rewardSchema.index({ donor: 1, createdAt: 1 });
 export const User = model('User', userSchema);
 export const Donation = model('Donation', donationSchema);
 export const Sponsorship = model('Sponsorship', sponsorshipSchema);

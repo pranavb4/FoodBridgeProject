@@ -60,7 +60,13 @@ export function Dashboard({session,onLogout}) {
     filters={filters} onChange={setFilters} onReset={() => setFilters(defaults)}
     count={filtered.length}/>{renderDonations(filtered)}</>}
   {page==='Sponsorships'&&<><Notice>Demo funding only. No real money or payment processing is involved.</Notice>{data.sponsorships?.length?<div className="donation-grid">{data.sponsorships.map(s=><article className="donation-card" key={s._id}><div className="food-icon"><HandHeart/></div><h3>{s.title}</h3><p>{s.sponsor?.name}</p><div className="sponsor-amount">{money(s.remainingPaise)} <small>remaining</small></div><div className="progress"><div style={{width:((s.amountPaise-s.remainingPaise)/s.amountPaise*100)+'%'}}/></div><p className="muted">{money(s.amountPaise-s.remainingPaise)} used of {money(s.amountPaise)}</p></article>)}</div>:<Empty text="No sponsorships yet."/>}</>}
-  {page==='Rewards'&&<><Notice>All amounts are simulated. They are not withdrawable or payable.</Notice></>}
+  {page==='Rewards'&&<>{stats.allowance && <section className="panel">
+    <h2>Daily reward allowance</h2>
+    <p>{money(stats.allowance.credited)} credited today out of {money(stats.allowance.limit)}.</p>
+    <progress style={{width:'100%', accentColor:'var(--green)'}} aria-label="Daily reward allowance used"
+      max={stats.allowance.limit} value={Math.min(stats.allowance.limit, stats.allowance.credited)}/>
+    <p>{money(Math.max(0,stats.allowance.limit-stats.allowance.credited))} remaining until midnight IST.</p>
+  </section>}<Notice>All amounts are simulated. They are not withdrawable or payable.</Notice></>}
   {['Rewards','Sponsorships'].includes(page)&&<section className="panel"><h2>Verified reward transactions</h2>{data.rewards?.length?<div className="table-wrap"><table><thead><tr><th>Donation</th><th>Servings distributed</th><th>Recorded reward</th><th>Date</th></tr></thead><tbody>{data.rewards.map(r=><tr key={r._id}><td>{r.donation?.name||'Donation'}</td><td>{r.donation?.distribution?.servings??'—'}</td><td>{money(r.amountPaise)}</td><td>{dateTime(r.createdAt)}</td></tr>)}</tbody></table></div>:<Empty text="No recorded rewards yet."/>}</section>}
   {page==='Verification'&&<section className="panel"><div className="table-wrap"><table><thead><tr><th>Organisation</th><th>Role</th><th>Registration details</th><th>Status</th><th>Action</th></tr></thead><tbody>{data.users.map(u=><tr key={u._id}><td><b>{u.name}</b><br/><small>{u.email} · {u.city}</small></td><td>{roles[u.role]}</td><td>{u.registration||'—'}</td><td><Status status={u.verified?'Verified':'Pending'}/></td><td>{u.role!=='sponsor'&&<button className="secondary" disabled={busy} onClick={()=>open({type:'verify',person:u})}>{u.verified?'Revoke':'Verify'}</button>}</td></tr>)}</tbody></table></div></section>}
   </main></div>

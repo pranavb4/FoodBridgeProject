@@ -2,6 +2,8 @@ import { Router } from 'express';
 import { authenticate, allow, verified } from '../middleware/auth.js';
 import { Sponsorship, Reward, Donation, User } from '../models/index.js';
 import { cleanText, amountToPaise, requireValue } from '../domain/policy.js';
+import { creditedToday } from '../services/rewards.js';
+import { dailyLimit } from '../domain/rewards.js';
 const router = Router();
 router.use(authenticate);
 router.get('/stats', async (req,res) => {
@@ -13,7 +15,10 @@ router.get('/stats', async (req,res) => {
     Sponsorship.aggregate([{ $match: req.user.role === 'sponsor' ? { sponsor: req.user._id } : {} }, { $group: { _id: null, amount: { $sum: '$amountPaise' }, remaining: { $sum: '$remainingPaise' } } }]),
     User.countDocuments({ role: 'ngo', verified: true })
   ]);
-  res.json({ count, completed, servings: totals[0]?.servings ?? 0, rewards: totals[0]?.rewards ?? 0, funded: funds[0]?.amount ?? 0, remaining: funds[0]?.remaining ?? 0, ngos: users });
+  const allowance = req.user.role === 'donor'
+    ? { credited: await creditedToday(req.user._id, new Date()), limit: dailyLimit() }
+    : undefined;
+  res.json({ allowance, count, completed, servings: totals[0]?.servings ?? 0, rewards: totals[0]?.rewards ?? 0, funded: funds[0]?.amount ?? 0, remaining: funds[0]?.remaining ?? 0, ngos: users });
 });
 router.get('/sponsorships', allow('sponsor','admin'), async (req,res) => {
   const filter = req.user.role === 'sponsor' ? { sponsor: req.user._id } : {};
