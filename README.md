@@ -129,7 +129,7 @@ Prerequisites: Node.js 22+, npm, and a MongoDB Atlas cluster (or a MongoDB repli
 2. Run:
 
    ```powershell
-   npm install
+   npm ci
    Copy-Item server/.env.example server/.env
    ```
 
@@ -172,7 +172,7 @@ npm start
 
 The Express server serves the built React assets from client/dist, making a single web service deployment possible. View http://localhost:5000 after building.
 
-For Render: push a successfully tested version to GitHub, create a Node web service from the repository, set build command `npm install --include=dev && npm run build`, start command `npm start`, and health check `/api/health`. Keep root directory at repository root. Set MONGODB_URI and JWT_SECRET as secret environment variables, NODE_ENV=production, and CLIENT_ORIGIN to the deployed URL. Render provides PORT. Allow Render's appropriate outbound IP ranges in Atlas. Seed your real admin separately using your own trusted machine and production database credentials; never use demo accounts in public.
+Use the [deployment checklist](docs/DEPLOYMENT.md) after CI passes. The Render blueprint runs one free Node service with a generated JWT secret, a MongoDB URI supplied privately, and same-origin browser requests. Configure CLIENT_ORIGIN only for a separate frontend.
 
 References: [Render Node/Express deployment](https://render.com/docs/deploy-node-express-app), [MongoDB Atlas connection](https://www.mongodb.com/docs/atlas/connect-to-database-deployment/).
 
@@ -214,7 +214,7 @@ Authorization header: Bearer <JWT>. Errors use a consistent JSON message (400 in
 npm test
 ```
 
-63 automated tests passed, including dashboard recovery, profile, password, city matching, permissions and CSV checks. The production build succeeded. The default test run skipped the MongoDB workflow. A separate connection attempt was refused. Full database and live end-to-end verification are pending.
+66 automated tests passed, including dashboard recovery, profile, password, city matching, permissions and CSV checks. The production build succeeded. The default test run skipped the MongoDB workflow. A separate connection attempt was refused. Full database and live end-to-end verification are pending.
 
 After installing dependencies, run the integration test on a dedicated **test-only Atlas cluster/user** with permission to create and drop the randomly named foodbridge_test_* database. Set MONGODB_TEST_URI in your terminal environment (not in source), then run npm test. The integration test validates account approval, role checks, invalid input, claiming, inspection, distribution, reward and funding balances, and the duplicate distribution guard. It is intentionally isolated from production data.
 

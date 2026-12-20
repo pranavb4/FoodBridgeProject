@@ -1,12 +1,12 @@
 # Testing checklist
 
-## Unit tests (executed)
+## Automated checks
 
-14 policy tests, 5 donation discovery tests, 7 notification tests, 9 reward tests, 5 photo tests, 5 pickup verification tests and 6 Express API tests with stubbed database models passed. One MongoDB integration test was skipped. The React production build succeeded after the installed dependencies were made available. No claim is made of full browser or live API/database testing.
+Run npm ci, npm run build and npm test from the repository root. The local run passed 66 tests. The MongoDB test skips when MONGODB_TEST_URI is missing. A separate Atlas attempt was refused. An offline audit does not verify current dependency advisories.
 
-## Integration test (pending)
+## Four-role integration test
 
-Run npm install, npm test, then configure MONGODB_TEST_URI with a dedicated test server permitting isolated database creation and deletion. Run npm test again. Use MongoDB Atlas or a replica set; the distribution transaction requires it.
+The GitHub Actions workflow starts a disposable MongoDB replica set and enables CHECK_BUILT_APP. It checks the built client, protected endpoints, account approvals, local matches, sponsor funding, request withdrawal and replacement, OTP collection, concurrent distribution, duplicate review, analytics and expiry. The test uses a random database name and removes only that database. For a local run, set MONGODB_TEST_URI to a dedicated test replica set with database creation and deletion permissions. Never use a production account. Verify that the test output has zero skips.
 
 ## Manual QA (pending)
 
