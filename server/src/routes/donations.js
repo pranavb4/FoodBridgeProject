@@ -65,6 +65,15 @@ router.post('/:id/action', verified, async (req,res) => {
     case 'request':
       requireValue(req.user.role === 'ngo', 'Only NGOs can request food.', 403);
       target = 'Requested'; set.ngo = req.user._id; set.requestAt = new Date(); break;
+    case 'withdraw':
+      requireValue(req.user.role === 'ngo', 'Only NGOs can withdraw requests.', 403);
+      requireValue(d.status === 'Requested', 'Only pending requests can be withdrawn.', 409);
+      requireValue(ngo, 'Only the requesting NGO can withdraw.', 403);
+      target = 'Available';
+      unset.ngo = 1;
+      unset.requestAt = 1;
+      note = 'NGO withdrew its request';
+      break;
     case 'accept':
       requireValue(donor, 'Only the donor can accept.', 403);
       target = 'Accepted'; break;
@@ -111,7 +120,15 @@ router.post('/:id/action', verified, async (req,res) => {
   set.status = target;
   const update = { $set: set, $push: { history: { status: target, by: req.user._id, at: new Date(), note } } };
   if (Object.keys(unset).length) update.$unset = unset;
-  const changed = await Donation.findOneAndUpdate({ _id: d._id, status: d.status, ...openUntil(d.status) }, update, { new: true, runValidators: true });
+  // A withdrawn request can be replaced before a donor acts on an old screen.
+  const match = { _id: d._id, status: d.status, ...openUntil(d.status) };
+  if (['accept', 'decline', 'withdraw'].includes(action)) {
+    requireValue(d.requestAt && req.body.requestAt === d.requestAt.toISOString(),
+      'This request has changed. Refresh the donation and try again.', 409);
+    match.ngo = d.ngo;
+    match.requestAt = d.requestAt;
+  }
+  const changed = await Donation.findOneAndUpdate(match, update, { new: true, runValidators: true });
   requireValue(changed, 'Status changed or the deadline passed. Refresh and try again.', 409);
   res.json({ donation: visible(changed, req.user) });
 });

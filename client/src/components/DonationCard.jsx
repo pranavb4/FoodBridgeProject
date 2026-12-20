@@ -10,6 +10,9 @@ export function DonationCard({ d,user,action,edit }) {
     if(donor&&d.status==='Requested'){buttons.push(['Accept request',()=>action('accept',d)],['Decline',()=>action('decline',d)]);}
     if(donor&&d.status==='Accepted')buttons.push(['Cancel',()=>action('cancel',d)]);
     if(ngo&&d.status==='Available')buttons.push(['Request food',()=>action('request',d)]);
+    if (ngo && mine && d.status === 'Requested') {
+      buttons.push(['Withdraw request', () => action('withdraw', d)]);
+    }
     if(ngo&&mine&&d.status==='Accepted')buttons.push(['Inspect & collect',()=>action('collect',d)],['Reject',()=>action('reject',d)]);
     if(ngo&&mine&&d.status==='Collected')buttons.push(['Confirm distribution',()=>action('distribute',d)],['Reject',()=>action('reject',d)]);
   }
