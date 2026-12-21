@@ -254,14 +254,7 @@ After installing dependencies, run the integration test on a dedicated **test-on
 
 See [test plan](docs/TESTING.md) for manual workflows.
 
-## AI development experience
-
-ChatGPT/Codex was used during this implementation for:
-1. Breaking the requirements into role-based application architecture and database relationships.
-2. Implementing safety validation, transitions and role-protected Express APIs.
-3. Building reusable React forms and dashboard views.
-4. Designing policy tests and a MongoDB workflow integration test.
-5. Preparing setup, deployment and Git milestone documentation.
+## Code0 development experience
 
 I used **Code0 in VS Code** for three design reviews within one chat. I checked its suggestions against the implementation and tests.
 
@@ -269,7 +262,6 @@ I used **Code0 in VS Code** for three design reviews within one chat. I checked 
 2. Match whole city names so Panvel and New Panvel stay distinct.
 3. Identify edge cases for missing values, whitespace and exact pickup deadlines.
 
-See the [AI development log](docs/AI_DEVELOPMENT.md) for the feedback, decisions and checks.
 
 ## Known limitations
 
